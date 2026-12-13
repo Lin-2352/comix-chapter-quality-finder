@@ -5,6 +5,8 @@ This project has two pieces:
 - A Chromium extension that reads the filtered Comix chapter rows, opens each release in a background tab, and samples image evidence in the browser.
 - A static mobile-friendly site that opens a JSON comparison report exported by the extension. Report parsing happens on the device; it is not uploaded.
 
+The report viewer is an installable PWA with offline access to its static UI. Offline install/report review does not provide fresh Comix lookup.
+
 Comix requests and image decoding stay in the browser. The project does not send Comix cookies or credentials to a hosted service and does not bypass Cloudflare checks. If provider image requests are blocked or the provider list cannot be verified as complete, it reports an incomplete comparison instead of claiming a best-quality winner.
 
 The image metrics have synthetic coverage but are not yet calibrated against manually matched live pages. Until that validation is complete, reports with multiple eligible releases deliberately show no quality winner. A sole verified official release can still be identified by the selection policy, clearly labeled as a policy choice.
