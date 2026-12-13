@@ -9,6 +9,8 @@ const assets = {
   '/style.css': ['style.css', 'text/css'],
   '/app.js': ['app.js', 'javascript'],
   '/ranking.js': ['ranking.js', 'javascript'],
+  '/robots.txt': ['robots.txt', 'text/plain'],
+  '/sitemap.xml': ['sitemap.xml', 'xml'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'json'],
   '/sw.js': ['sw.js', 'javascript'],
   '/icon-192.png': ['icon-192.png', 'image/png'],

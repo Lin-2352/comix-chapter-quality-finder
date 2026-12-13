@@ -31,3 +31,10 @@ Status: local comparator, static report viewer, responsive extension UI and Andr
 - Render Blueprint static-site schema (`type: web`, `runtime: static`, `staticPublishPath`) is documented at <https://render.com/docs/blueprint-spec>.
 - Render static sites auto-detect/install dependencies by default; `SKIP_INSTALL_DEPS=true` disables that behavior. This static site uses `buildCommand: "true"` and publishes `public/`, so the Blueprint sets the documented flag to avoid installing the unrelated `sharp` development dependency. <https://render.com/docs/static-sites>
 - Vercel's static-site guidance says to choose the Other preset and leave Build Command empty to skip builds; its install command supports an empty string to skip dependency installation. `vercel.json` sets both and serves the existing `public/` directory directly, avoiding installation of the unrelated `sharp` development dependency. <https://vercel.com/docs/builds/configure-a-build> and <https://vercel.com/docs/project-configuration/vercel-json>
+
+## Update 2026-12-14 (branch matching-content-aligned)
+- [x] Content-aligned page pairing (order-preserving, symmetric, bounded cost) in shared/ranking.js; 5 new tests. Not validated on real manually reviewed pairs; qualityModelCalibrated stays false.
+- [x] SEO: meta description, canonical (Vercel host), Open Graph/Twitter, JSON-LD, robots.txt, sitemap.xml; hosted check script covers them. Render serves the same static files; its canonical points to the Vercel URL.
+- [x] Extension popup/page scales to phone width (min(388px,100vw), 480px breakpoint, 48px touch targets, safe-area insets). Checked at 360x740 mobile emulation in Chrome: no horizontal overflow on extension page or report viewer.
+- [ ] Render hosts only the static viewer and ZIP; /api/sample exists only on Vercel. The extension calls Vercel for cloud analysis and offers local processing otherwise.
+- [ ] Blocked on the user: deploy credentials (no vercel/render CLI auth), Chrome debugging port 9222 was down, Vivaldi permission prompts, live timing under 30 s, hosted ZIP hash check after push.

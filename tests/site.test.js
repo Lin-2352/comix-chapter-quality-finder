@@ -120,3 +120,29 @@ test('Comix URL validator rejects deceptive hosts, credentials and invalid paths
   assert.equal(validateInput('https://comix.li/title/n7ee-the-villain-wants-to-live', '33'),
     'https://comix.li/title/n7ee-the-villain-wants-to-live');
 });
+
+test('public site has search metadata, crawl files and one canonical host', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  const base = 'https://comix-chapter-quality-finder.vercel.app/';
+  assert.match(html, /<meta name="description" content="[^"]{70,160}"/);
+  assert.match(html, new RegExp('<link rel="canonical" href="' + base.replace(/[.]/g, '\\.') + '">'));
+  assert.match(html, /<meta property="og:title"/);
+  assert.match(html, /<meta property="og:description"/);
+  assert.match(html, /<meta name="twitter:card"/);
+  assert.match(html, /<script type="application\/ld\+json">/);
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(ld['@type'], 'WebApplication');
+  const robots = await readFile(new URL('../public/robots.txt', import.meta.url), 'utf8');
+  assert.match(robots, /Sitemap: https:\/\/comix-chapter-quality-finder\.vercel\.app\/sitemap\.xml/);
+  const sitemap = await readFile(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
+  assert.match(sitemap, /<loc>https:\/\/comix-chapter-quality-finder\.vercel\.app\/<\/loc>/);
+});
+
+test('extension UI adapts to phone screens and touch', async () => {
+  const css = await readFile(new URL('../extension/results.css', import.meta.url), 'utf8');
+  assert.match(css, /html\.popup\s*{[^}]*width:\s*min\(388px,\s*100vw\)/);
+  assert.match(css, /@media \(max-width:\s*480px\)/);
+  assert.match(css, /env\(safe-area-inset-/);
+  assert.match(css, /min-height:\s*48px/);
+  assert.doesNotMatch(css, /max-height:\s*580px/);
+});
