@@ -1,3 +1,17 @@
+function openComparison(titleUrl, chapter, sourceTabId) {
+  const query = new URLSearchParams({title: titleUrl, chapter, source: String(sourceTabId ?? '')});
+  return chrome.tabs.create({url: chrome.runtime.getURL('results.html?' + query), active: true});
+}
+
+chrome.action.onClicked.addListener(tab => {
+  if (!tab.url) return;
+  const url = new URL(tab.url);
+  if (url.origin !== 'https://comix.li') return;
+  const match = url.pathname.match(/^(\/title\/[a-z0-9]+-[a-z0-9-]+)\/\d+-chapter-(\d{1,5}(?:\.\d{1,3})?)\/?$/);
+  if (!match) return;
+  openComparison(url.origin + match[1], match[2], tab.id).catch(error => console.error(error));
+});
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message.type === 'open-comparison') {
     let title;
@@ -15,10 +29,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       respond({error: 'Only a Comix title page can be compared.'});
       return false;
     }
-    const query = new URLSearchParams({title: message.titleUrl, chapter: message.chapter,
-      source: String(sender.tab?.id ?? '')});
-    query.set('title', title.href);
-    chrome.tabs.create({url: chrome.runtime.getURL('results.html?' + query), active: true})
+    openComparison(title.href, message.chapter, sender.tab?.id)
       .then(tab => respond({tabId: tab.id}))
       .catch(error => respond({error: error.message}));
     return true;

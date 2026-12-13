@@ -27,7 +27,7 @@ Open `http://localhost:8787` to import a report. The website serves files from `
 1. Open `chrome://extensions` (or the equivalent in Chromium).
 2. Enable Developer mode and choose **Load unpacked**.
 3. Select the `extension/` directory.
-4. On a Comix title page, set the provider filter to **All groups**, filter the chapter list to one chapter and choose **Compare releases**. From a reader page, choose **Compare this chapter**; the extension opens the matching title page to verify all groups.
+4. On a Comix title page, set the provider filter to **All groups**, filter the chapter list to one chapter and choose **Compare releases**. From a reader page, click the pinned extension icon to open the comparison; the extension opens the matching title page to verify all groups.
 5. In the comparison tab choose **Find releases and image hosts**, review the discovered HTTPS hostnames, then tap **Allow listed image hosts and compare**. The extension asks for optional access only to those exact origins and sends no cookies with image requests. Declining still permits provider discovery, but image measurements may be unavailable.
 6. Download the JSON evidence report. Import it on the static site, including on a phone.
 
