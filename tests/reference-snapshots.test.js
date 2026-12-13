@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
+import {decide} from '../shared/ranking.js';
 
 const title = 'https://comix.li/title/n7ee-the-villain-wants-to-live';
 const snapshots = {
@@ -28,3 +29,18 @@ for (const [chapter, expectedNames] of Object.entries(snapshots)) {
     }
   });
 }
+
+test('historical Chapter 33 image metrics cannot bypass the live calibration gate', async () => {
+  const listing = JSON.parse(await readFile(new URL('../evidence/chapter-33.json', import.meta.url), 'utf8'));
+  const measurements = {};
+  for (const release of listing.releases) {
+    measurements[release.id] = JSON.parse(await readFile(new URL(`../evidence/${release.id}.json`, import.meta.url), 'utf8'));
+    assert.equal(measurements[release.id].samples.length, 21);
+  }
+  const decision = decide({...listing, qualityModelCalibrated: false}, measurements);
+  assert.equal(decision.status, 'uncalibrated');
+  assert.equal(decision.reason, 'quality-model-uncalibrated');
+  assert.equal(decision.winner, null);
+  assert.equal(decision.overall, null);
+  assert.equal(decision.comparisons.length, 21);
+});
