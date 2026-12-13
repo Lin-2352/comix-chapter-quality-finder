@@ -54,3 +54,7 @@ Installed the unpacked extension in the user's regular Chrome 158 profile. The l
 ### Live Chapter 33 comparison after separating URL discovery from decode
 
 Chrome 158 with the unpacked extension at 778bac8. Opened comparison from the Tapas reader, found a complete list of eight providers and 39 HTTPS hosts, then passed the host permission step. The UI advanced through all eight measurement stages and displayed a JSON download link. The result was No clear quality winner because live thresholds are uncalibrated. This observed the report link only; downloaded report contents and per-provider measurement success were not verified in this run.
+
+### Manual visual review of the two eligible Chapter 33 releases
+
+Used Chrome 158 with the same 940 × 1100 viewport for Tapas (9904378) and Official (9817056). Scrolled to matching reader containers 4, 30 and 67, confirmed the corresponding images had nonzero natural width, and captured PNG screenshots. Inspected the side-by-side reader views of the BLAST and SCRIBBLE scene, the cathedral facade, and the PEEVED conversation. The artwork aligned in all three. No meaningful difference in line sharpness, text readability, visible compression, or color was apparent at this viewing scale. This visual comparison covers the two eligible official releases and three sampled sections. The live report also contained five successful samples per provider and 105 matched strips for this pair. The resulting recommendation is to choose either Tapas or Official for Chapter 33.
