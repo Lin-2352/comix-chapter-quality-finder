@@ -1,80 +1,133 @@
-function median(values){
- const sorted=values.slice().sort((a,b)=>a-b);
- const mid=Math.floor(sorted.length/2);
- return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+const MIN_REGIONS = 3;
+const MIN_MATCHED_TILES = 12;
+const WIN_MARGIN = Math.log(1.12);
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
 }
-function distance(a,b){
- let sum=0;
- for(let i=0;i<a.length;i++) sum+=(a[i]-b[i])**2;
- return sum/a.length;
+
+function hamming(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return Infinity;
+  let distance = 0;
+  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) distance++;
+  return distance;
 }
-// Require distinct artwork and reciprocal matches so repeating patterns do not dominate.
-function pair(left,right){
- const regions=[...new Set(left.samples.map(p=>p.region))];
- const evidence=[];
- for(const region of regions){
-  const tiles=samples=>samples.filter(p=>p.region===region).flatMap(p=>p.tiles.map(t=>({...t,page:p.page,width:p.width})));
-  const a=tiles(left.samples),b=tiles(right.samples);
-  const bestA=new Map(),bestB=new Map();
-  for(const x of a) for(const y of b){
-   const d=distance(x.key,y.key);
-   if(d>55) continue;
-   if(!bestA.has(x)||d<bestA.get(x).d) bestA.set(x,{tile:y,d});
-   if(!bestB.has(y)||d<bestB.get(y).d) bestB.set(y,{tile:x,d});
+
+function tileMatches(left, right) {
+  const matches = [];
+  const used = new Set();
+  for (const a of left || []) {
+    let best = null;
+    for (let index = 0; index < (right || []).length; index++) {
+      if (used.has(index)) continue;
+      const b = right[index];
+      const distance = hamming(a.key, b.key);
+      if (!best || distance < best.distance) best = {b, index, distance};
+    }
+    // Allow tone/blur changes, while blank and weak tiles are already removed by
+    // describePage. The region and one-to-one assignment constrain pairing.
+    if (best && best.distance <= 20) {
+      used.add(best.index);
+      matches.push({a, b: best.b, distance: best.distance});
+    }
   }
-  const matches=[];
-  for(const [x,{tile:y,d}] of bestA){
-   if(bestB.get(y)?.tile!==x || x.detail<=0 || y.detail<=0) continue;
-   if(matches.some(m=>m.a===x.page && Math.abs(m.yA-x.y)<x.width/8)) continue;
-   matches.push({a:x.page,yA:x.y,b:y.page,yB:y.y,distance:d,ratio:x.detail/y.detail,gridA:x.blockRatio??1,gridB:y.blockRatio??1});
-  }
-  if(matches.length>=3) evidence.push({region,matches,ratio:median(matches.map(m=>m.ratio)),gridA:median(matches.map(m=>m.gridA)),gridB:median(matches.map(m=>m.gridB))});
- }
- const ratios=evidence.map(item=>item.ratio);
- const cleaner=(a,b)=>evidence.every(e=>e[a]<=Math.max(1.25,e[b]*1.12));
- const gridDamage=(a,b)=>evidence.every(e=>e[b]>Math.max(1.6,e[a]*1.4));
- let direction=0;
- if(ratios.length>=3){
-   if(cleaner('gridA','gridB') && (ratios.every(x=>x>1.12)||gridDamage('gridA','gridB'))) direction=1;
-   else if(cleaner('gridB','gridA') && (ratios.every(x=>x<1/1.12)||gridDamage('gridB','gridA'))) direction=-1;
- }
- return {direction,evidence};
+  return matches;
 }
-export function decide(list,measurements){
- const comparisons=[];
- const officials=list.releases.filter(r=>r.official);
- const eligible=officials.length?officials:list.releases;
- for(const [index,a] of list.releases.entries()){
-  for(const b of list.releases.slice(index+1)){
-   const left=measurements[a.id],right=measurements[b.id];
-   if(!left?.samples.length || !right?.samples.length) continue;
-   comparisons.push({a:a.id,b:b.id,...pair(left,right)});
+
+function compareMeasurements(left, right) {
+  const aSamples = left?.samples || [];
+  const bSamples = right?.samples || [];
+  const evidence = [];
+  for (const a of aSamples) {
+    const b = bSamples.find(sample => Math.abs(sample.region - a.region) <= 0.025);
+    if (!b) continue;
+    const matches = tileMatches(a.tiles, b.tiles);
+    if (!matches.length) continue;
+    const deltas = matches.map(({a: x, b: y}) => Math.log((x.detail + 0.0001) / (y.detail + 0.0001)));
+    evidence.push({region: a.region, matchedTiles: matches.length, detailDelta: median(deltas)});
   }
- }
- const identical=(a,b)=>{
-   const x=measurements[a.id],y=measurements[b.id];
-   if(!x || !y || x.pageCount!==y.pageCount || !x.pageCount) return false;
-   const hashes=new Map(x.samples.map(p=>[p.page,p]));
-   const compared=new Map(y.samples.map(p=>[p.page,p]));
-   if(hashes.size!==x.pageCount || compared.size!==y.pageCount) return false;
-   for(const [page,p] of hashes){
-     const q=compared.get(page);
-     if(!q || !p.pixelHash || p.pixelHash!==q.pixelHash || p.width!==q.width || p.height!==q.height) return false;
-   }
-   return true;
- };
- const leads=(r,s)=>comparisons.some(c=>(c.a===r.id&&c.b===s.id&&c.direction===1)||(c.b===r.id&&c.a===s.id&&c.direction===-1));
- const leader=pool=>pool.slice().sort((a,b)=>a.id.localeCompare(b.id)).find(r=>pool.every(s=>r.id===s.id||identical(r,s)||leads(r,s)));
- const usable=r=>!!measurements[r.id]?.samples.length;
- const discoveryOK=list.complete && list.releases.every(r=>typeof r.official==='boolean');
- const eligibleReady=eligible.every(usable);
- const winner=discoveryOK && (eligibleReady || officials.length===1)?leader(eligible):undefined;
- const overall=discoveryOK && list.releases.every(usable)?leader(list.releases):undefined;
- let reason='No clear winner across matched artwork.';
- if(!discoveryOK || !eligibleReady) reason='Comparison incomplete.';
- if(winner && officials.length===1) reason='Only official release. Selected by your official-provider preference.';
- else if(winner && eligible.some(r=>r.id!==winner.id && identical(r,winner))) reason='Identical decoded artwork across the full chapter. Selected by stable release ID.';
- else if(winner && eligible.length===1) reason='Only available release.';
- else if(winner) reason='Consistent detail or compression advantage on matched artwork among eligible releases.';
- return {winner:winner||null,overall:overall||null,reason,comparisons};
+
+  const matchedTiles = evidence.reduce((sum, item) => sum + item.matchedTiles, 0);
+  const result = {status: 'insufficient-match', matchedRegions: evidence.length, matchedTiles, evidence};
+  if (evidence.length < MIN_REGIONS || matchedTiles < MIN_MATCHED_TILES) return result;
+
+  const delta = median(evidence.map(item => item.detailDelta));
+  if (!Number.isFinite(delta)) return result;
+  if (Math.abs(delta) < Math.log(1.05)) {
+    const allSamePixels = evidence.every(({region}) => {
+      const a = aSamples.find(sample => Math.abs(sample.region - region) <= 0.025);
+      const b = bSamples.find(sample => Math.abs(sample.region - region) <= 0.025);
+      return a?.sourceHash && a.sourceHash === b?.sourceHash;
+    });
+    return {...result, status: allSamePixels ? 'identical-artwork' : 'no-clear-difference', detailDelta: delta};
+  }
+  if (Math.abs(delta) < WIN_MARGIN) return {...result, status: 'close', detailDelta: delta};
+  return {...result, status: delta > 0 ? 'left-higher-measured-detail' : 'right-higher-measured-detail', detailDelta: delta};
+}
+
+function pairwise(releases, measurements) {
+  const comparisons = [];
+  for (let i = 0; i < releases.length; i++) {
+    for (let j = i + 1; j < releases.length; j++) {
+      comparisons.push({left: releases[i].id, right: releases[j].id,
+        ...compareMeasurements(measurements?.[releases[i].id], measurements?.[releases[j].id])});
+    }
+  }
+  return comparisons;
+}
+
+function winnerFrom(releases, comparisons) {
+  if (releases.length === 1) return releases[0];
+  const winners = releases.filter(candidate => releases.every(other => {
+    if (candidate.id === other.id) return true;
+    const pair = comparisons.find(item => item.left === candidate.id && item.right === other.id) ||
+      comparisons.find(item => item.left === other.id && item.right === candidate.id);
+    if (!pair) return false;
+    if (pair.status === 'identical-artwork') return String(candidate.id).localeCompare(String(other.id)) < 0;
+    if (pair.status === 'left-higher-measured-detail') return pair.left === candidate.id;
+    if (pair.status === 'right-higher-measured-detail') return pair.right === candidate.id;
+    return false;
+  }));
+  return winners.length === 1 ? winners[0] : null;
+}
+
+/**
+ * Applies official-provider policy after measuring every release. Missing/unknown
+ * badge status blocks a quality recommendation because candidate eligibility is
+ * then not established. A sole official release remains selectable by policy.
+ */
+export function decide(data, measurements = {}) {
+  const releases = data?.releases || [];
+  const comparisons = pairwise(releases, measurements);
+  if (!releases.length) return {status: 'incomplete', reason: 'no-releases', winner: null, overall: null, comparisons};
+  if (!data?.complete) return {status: 'incomplete', reason: 'release-list-incomplete', winner: null, overall: null, comparisons};
+  if (releases.some(release => typeof release.official !== 'boolean')) return {status: 'incomplete', reason: 'official-label-unknown', winner: null, overall: null, comparisons};
+  const officials = releases.filter(release => release.official);
+  const eligible = officials.length ? officials : releases;
+  const overall = winnerFrom(releases, comparisons);
+
+  if (officials.length === 1) return {status: 'selected-by-policy', winner: officials[0], overall, comparisons};
+  if (eligible.length === 1) return {status: 'single-candidate', winner: eligible[0], overall, comparisons};
+  if (data.qualityModelCalibrated !== true) {
+    return {status: 'uncalibrated', reason: 'quality-model-uncalibrated', winner: null, overall: null, comparisons};
+  }
+  const winner = winnerFrom(eligible, comparisons);
+  return {status: winner ? 'measured-winner' : 'no-clear-winner', winner, overall, comparisons};
+}
+
+export function compareQuality(left, right) {
+  return compareMeasurements(left, right);
+}
+
+export function recommendation(releases, comparisons) {
+  if (!Array.isArray(releases) || !releases.length || releases.some(release => typeof release.official !== 'boolean')) {
+    return {status: 'incomplete', release: null};
+  }
+  const officials = releases.filter(release => release.official);
+  const eligible = officials.length ? officials : releases;
+  if (officials.length === 1) return {status: 'selected-by-policy', release: officials[0]};
+  if (eligible.length === 1) return {status: 'single-candidate', release: eligible[0]};
+  const release = winnerFrom(eligible, comparisons || []);
+  return {status: release ? 'recommended' : 'no-clear-winner', release};
 }

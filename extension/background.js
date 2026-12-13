@@ -1,13 +1,81 @@
-chrome.action.onClicked.addListener(()=>chrome.runtime.openOptionsPage());
-chrome.runtime.onMessage.addListener((message,sender)=>{
- if(sender.url?.startsWith('https://comix.li/title/') && message.type==='compare'){
-  chrome.storage.local.get({site:'http://localhost:8787'}).then(({site})=>{
-   const url=new URL('/',site);
-   const source=new URL(sender.url);
-   url.searchParams.set('url',source.origin+source.pathname.split('/').slice(0,3).join('/'));
-   url.searchParams.set('chapter',message.chapter);
-   url.searchParams.set('start','1');
-   chrome.tabs.create({url:url.href});
-  });
- }
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message.type === 'open-comparison') {
+    let title;
+    if (typeof message.chapter !== 'string' || !/^\d{1,5}(?:\.\d{1,3})?$/.test(message.chapter)) {
+      respond({error: 'Invalid chapter number.'});
+      return false;
+    }
+    try {
+      title = new URL(message.titleUrl);
+      if (title.origin !== 'https://comix.li' || title.username || title.password ||
+          !/^\/title\/[a-z0-9]+-[a-z0-9-]+$/.test(title.pathname)) throw new Error();
+      title.search = '';
+      title.hash = '';
+    } catch {
+      respond({error: 'Only a Comix title page can be compared.'});
+      return false;
+    }
+    const query = new URLSearchParams({title: message.titleUrl, chapter: message.chapter,
+      source: String(sender.tab?.id ?? '')});
+    query.set('title', title.href);
+    chrome.tabs.create({url: chrome.runtime.getURL('results.html?' + query), active: true})
+      .then(tab => respond({tabId: tab.id}))
+      .catch(error => respond({error: error.message}));
+    return true;
+  }
+  if (message.type === 'open-reader') {
+    let url;
+    try {
+      url = new URL(message.url);
+      if (url.origin !== 'https://comix.li' || url.username || url.password ||
+          !/^\/title\/[a-z0-9]+-[a-z0-9-]+\/\d+-chapter-\d+(?:\.\d+)?$/.test(url.pathname)) throw new Error();
+    } catch {
+      respond({error: 'Release URL is not a supported Comix reader page.'});
+      return false;
+    }
+    chrome.tabs.create({url: url.href, active: false})
+      .then(tab => respond({tabId: tab.id}))
+      .catch(error => respond({error: error.message}));
+    return true;
+  }
+  if (message.type === 'close-tab') {
+    if (Number.isInteger(message.tabId)) chrome.tabs.remove(message.tabId).catch(() => {});
+    respond({ok: true});
+    return false;
+  }
+  if (message.type === 'fetch-image') {
+    fetchImage(message.url).then(result => respond(result), error => respond({error: error.message}));
+    return true;
+  }
 });
+
+async function fetchImage(rawUrl) {
+  const url = new URL(rawUrl);
+  if (url.protocol !== 'https:' || url.port || url.username || url.password ||
+      !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.site$/i.test(url.hostname)) {
+    throw new Error('Image host is outside the supported provider domain pattern.');
+  }
+  const origin = url.origin + '/*';
+  if (!await chrome.permissions.contains({origins: [origin]})) {
+    throw new Error('Grant access to provider image hosts from the comparison page first.');
+  }
+  const response = await fetch(url.href, {credentials: 'omit', redirect: 'follow'});
+  if (!response.ok) throw new Error('Image request returned HTTP ' + response.status + '.');
+  const finalUrl = new URL(response.url);
+  if (finalUrl.protocol !== 'https:' || finalUrl.port || finalUrl.username || finalUrl.password ||
+      !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.site$/i.test(finalUrl.hostname)) {
+    throw new Error('Image redirected outside the supported provider domain pattern.');
+  }
+  const type = response.headers.get('content-type') || '';
+  if (!type.startsWith('image/')) throw new Error('Provider did not return an image.');
+  const blob = await response.blob();
+  if (blob.size > 20 * 1024 * 1024) throw new Error('Image exceeds the 20 MB safety limit.');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const sourceHash = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
+  let binary = '';
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return {dataUrl: 'data:' + type + ';base64,' + btoa(binary), sourceHash};
+}

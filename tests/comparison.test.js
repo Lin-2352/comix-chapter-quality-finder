@@ -6,10 +6,10 @@ import {decide} from '../public/ranking.js';
 import {validateInput} from '../lib/comix.js';
 
 function list(flags){
- return {complete:true,releases:flags.map((official,i)=>({official,id:String(i),name:'Scan '+i}))};
+ return {complete:true,qualityModelCalibrated:true,releases:flags.map((official,i)=>({official,id:String(i),name:'Scan '+i}))};
 }
 function measure(ratio,hash=''){
- return {pageCount:3,failures:[],samples:[1,2,3].map(page=>({page,width:512,height:512,region:page/4,pixelHash:hash,
+ return {pageCount:3,failures:[],samples:[1,2,3].map(page=>({page,width:512,height:512,region:page/4,pixelHash:hash,sourceHash:hash,
  tiles:Array.from({length:5},(_,i)=>({y:i*70,key:Array.from({length:32},(_,n)=>(n+i*7)%32),detail:ratio}))}))};
 }
 test('recommendation respects official preference and keeps overall evidence',()=>{
@@ -24,10 +24,18 @@ test('recommendation respects official preference and keeps overall evidence',()
 });
 test('incomplete data, unknown badges, close results and exact pixel ties',()=>{
  assert.equal(decide(list([true,true]),{0:measure(1)}).winner,null);
- assert.equal(decide(list([null,true]),{0:measure(1),1:measure(2)}).winner,null);
+ const unknown=decide(list([null,true]),{0:measure(1),1:measure(2)});
+ assert.equal(unknown.winner,null);assert.equal(unknown.reason,'official-label-unknown');
+ const onlyUnofficial=decide(list([false]),{});
+ assert.equal(onlyUnofficial.status,'single-candidate');assert.equal(onlyUnofficial.winner.id,'0');
  assert.equal(decide(list([true,true]),{0:measure(1),1:measure(1.01)}).winner,null);
  assert.equal(decide(list([true,true]),{0:measure(1,'same'),1:measure(1,'same')}).winner.id,'0');
  assert.equal(decide(list([true,false]),{}).winner.id,'0');
+});
+test('live results stay recommendation-free until quality thresholds are calibrated',()=>{
+ const releases=list([false,false]).releases;
+ const result=decide({complete:true,qualityModelCalibrated:false,releases},{0:measure(1),1:measure(2)});
+ assert.equal(result.status,'uncalibrated');assert.equal(result.winner,null);assert.equal(result.overall,null);
 });
 test('only supported Comix inputs',()=>{
  for(const u of ['http://127.0.0.1','https://comix.li.evil.test/title/a-b','https://user@comix.li/title/a-b']) assert.throws(()=>validateInput(u,'33'));

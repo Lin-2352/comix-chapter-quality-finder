@@ -1,3 +1,14 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comix release comparison</title><link rel="stylesheet" href="/style.css">
-<main><h1>Compare chapter releases</h1><form id="form"><label>Comix title URL<input type="url" id="url" required placeholder="https://comix.li/title/…"></label><label>Chapter<input id="chapter" required inputmode="decimal" pattern="[0-9]+([.][0-9]+)?"></label><button>Compare releases</button></form><p role="status" id="status"></p><section id="result"></section></main><script type="module" src="/app.js"></script></html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#141b22"><title>Comix release comparison</title><link rel="stylesheet" href="/style.css"></head>
+<body><main>
+  <h1>Comix release comparison</h1>
+  <p>This site opens and reviews comparison reports. For a fresh comparison, use the Chromium extension on Comix; your Comix login and images stay in your browser.</p>
+  <section>
+    <h2>Open a comparison report</h2>
+    <p>Choose a JSON report exported by the extension. It is read on this device and is not uploaded.</p>
+    <label for="report">Comparison report (JSON)</label><input type="file" id="report" accept="application/json,.json">
+    <p id="status" role="status"></p><div id="result"></div>
+  </section>
+  <details><summary>How to get a fresh comparison</summary><ol><li>Install the unpacked extension in desktop Chromium.</li><li>Open the Comix title page, filter to the chapter and choose Compare releases.</li><li>Download the resulting JSON report and open it here, or send the file to your phone.</li></ol><p>Standalone Android extraction is not verified yet. Opening an imported report on Android does not count as a live Android comparison.</p></details>
+</main><script type="module" src="/app.js"></script></body></html>

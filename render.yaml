@@ -1,10 +1,6 @@
 services:
   - type: web
+    runtime: static
     name: comix-quality-finder
-    runtime: node
-    plan: free
-    buildCommand: npm ci
-    startCommand: npm start
-    envVars:
-      - key: NODE_VERSION
-        value: 24
+    buildCommand: "true"
+    staticPublishPath: ./public
