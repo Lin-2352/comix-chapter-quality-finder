@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Comix chapter quality finder",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Compare image evidence for Comix chapter releases in your browser.",
   "permissions": ["tabs", "scripting"],
   "host_permissions": ["https://comix.li/*"],

@@ -1,9 +1,8 @@
 (() => {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-  async function findImageUrl(node) {
-    const deadline = Date.now() + 5000;
-    while (Date.now() < deadline) {
+  async function findImageUrl(node, deadline) {
+    do {
       const image = node.querySelector('img');
       if (image) {
         if (image.loading === 'lazy') image.loading = 'eager';
@@ -11,8 +10,9 @@
           if (source && source.startsWith('https://')) return source;
         }
       }
+      if (Date.now() >= deadline) break;
       await delay(150);
-    }
+    } while (Date.now() < deadline);
     throw new Error('Reader page did not expose an HTTPS image URL.');
   }
 
@@ -20,12 +20,13 @@
     if (message.type !== 'inspect-reader') return;
     (async () => {
       const start = Date.now();
-      while (!document.querySelector('.rpage-page img') && Date.now() - start < 30000) await delay(500);
+      while (!document.querySelector('.rpage-page img') && Date.now() - start < 8000) await delay(200);
       const pageNodes = [...document.querySelectorAll('.rpage-page')];
       if (!pageNodes.length) throw new Error('Reader pages did not load; Comix verification may be required.');
       const heights = pageNodes.map(node => Math.max(node.getBoundingClientRect().height, node.scrollHeight, 1));
       const total = heights.reduce((sum, value) => sum + value, 0);
       const fractions = [0.04, 0.25, 0.5, 0.75, 0.96];
+      const deadline = Date.now() + 8000;
       const used = new Set();
       const pages = [];
       for (const region of fractions) {
@@ -36,7 +37,7 @@
         const node = pageNodes[index];
         node.scrollIntoView({block: 'center', behavior: 'instant'});
         try {
-          pages.push({page: index + 1, region, url: await findImageUrl(node)});
+          pages.push({page: index + 1, region, url: await findImageUrl(node, Math.min(deadline, Date.now() + 3000))});
         } catch (error) {
           pages.push({page: index + 1, region, error: error.message});
         }

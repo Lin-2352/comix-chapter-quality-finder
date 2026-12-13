@@ -24,20 +24,22 @@ async function execute(tabId, func, args = []) {
   return rows[0]?.result;
 }
 
-async function waitComplete(tabId, timeoutMs = 45000) {
-  const tab = await chrome.tabs.get(tabId);
-  if (tab.status === 'complete') return;
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {chrome.tabs.onUpdated.removeListener(listener); reject(new Error('Comix page load timed out.'));}, timeoutMs);
-    function listener(updatedId, info) {
-      if (updatedId === tabId && info.status === 'complete') {
-        clearTimeout(timer);
-        chrome.tabs.onUpdated.removeListener(listener);
-        resolve();
-      }
-    }
-    chrome.tabs.onUpdated.addListener(listener);
-  });
+async function runQueue(items, limit, task) {
+  let index = 0;
+  async function worker() {
+    while (index < items.length) await task(items[index++]);
+  }
+  await Promise.all(Array.from({length: Math.min(limit, items.length)}, worker));
+}
+
+async function waitComplete(tabId, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.status === 'complete' && tab.url?.startsWith('https://comix.li/title/')) return;
+    await pause(150);
+  }
+  throw new Error('Comix page load timed out.');
 }
 
 function collectVisible(chapter) {
@@ -68,20 +70,25 @@ function collectVisible(chapter) {
 
 async function filterAndCollect(tabId) {
   const filterError = await execute(tabId, async chapter => {
-    const allGroupsSelected = [...document.querySelectorAll('button,[role="button"],[role="combobox"]')]
-      .some(node => node.getClientRects().length && node.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === 'all groups');
-    if (!allGroupsSelected) return {error: 'Set the chapter provider filter to All groups, then retry.'};
     let input = null;
     for (let attempt = 0; attempt < 30 && !input; attempt++) {
       input = document.querySelector('input[placeholder^="Search chapter"],input[aria-label="Search chapter"]');
       if (!input) await new Promise(resolve => setTimeout(resolve, 500));
     }
     if (!input) return {error: 'Open the title page chapter list before comparing.'};
+    const allGroupsSelected = [...document.querySelectorAll('button,[role="button"],[role="combobox"]')]
+      .some(node => node.getClientRects().length && node.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === 'all groups');
+    if (!allGroupsSelected) return {error: 'Set the chapter provider filter to All groups, then retry.'};
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
     if (setter) setter.call(input, chapter); else input.value = chapter;
     input.dispatchEvent(new Event('input', {bubbles: true}));
     input.dispatchEvent(new Event('change', {bubbles: true}));
-    await new Promise(resolve => setTimeout(resolve, 1200));
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const rows = [...document.querySelectorAll('.mchap-row__ch')];
+      if (rows.length && rows.every(row => row.textContent.trim() === 'Ch.' + chapter)) return;
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
   }, [context.chapter]);
   if (filterError?.error) throw new Error(filterError.error);
   const first = await execute(tabId, collectVisible, [context.chapter]);
@@ -100,7 +107,7 @@ async function filterAndCollect(tabId) {
   }
   const totalMatch = page?.footer?.match(/of\s+(\d+)\s+items?/i) || first?.footer?.match(/of\s+(\d+)\s+items?/i);
   const total = totalMatch ? Number(totalMatch[1]) : null;
-  complete = !!total && releases.size >= total && !page?.nextEnabled;
+  complete = !!total && releases.size === total && !page?.nextEnabled;
   return {releases: [...releases.values()], complete, footer: page?.footer || first?.footer || ''};
 }
 
@@ -131,8 +138,7 @@ async function inspectRelease(release) {
   const tab = await chrome.runtime.sendMessage({type: 'open-reader', url: release.url});
   if (!tab?.tabId) throw new Error(tab?.error || 'Could not open release reader.');
   try {
-    await waitComplete(tab.tabId, 60000);
-    await pause(1000);
+    await waitComplete(tab.tabId);
     const response = await chrome.tabs.sendMessage(tab.tabId, {type: 'inspect-reader'});
     if (response?.error) throw new Error(response.error);
     return response;
@@ -141,24 +147,40 @@ async function inspectRelease(release) {
   }
 }
 
-async function measureRelease(release, targets) {
-  try {
-    const samples = [];
-    const failures = [];
-    for (const page of targets.pages || []) {
-      if (page.error || !page.url) { failures.push({page: page.page, reason: page.error || 'Image URL unavailable.'}); continue; }
-      try {
-        const fetched = await chrome.runtime.sendMessage({type: 'fetch-image', url: page.url});
-        if (!fetched?.dataUrl) throw new Error(fetched?.error || 'Image fetch failed.');
-        samples.push({...await describeImage(fetched.dataUrl, page.page, page.region), sourceHash: fetched.sourceHash});
-      } catch (error) {
-        failures.push({page: page.page, reason: error.message});
+async function measureAll(listing, targets) {
+  const measurements = {};
+  const jobs = [];
+  for (const {id} of listing.releases) {
+    const target = targets[id];
+    const record = {pageCount: target.pageCount, samples: [], failures: [], error: target.error};
+    measurements[id] = record;
+    for (const page of target.pages) {
+      if (page.error || !page.url) {
+        record.failures.push({page: page.page, reason: page.error || 'Image URL unavailable.'});
+      } else {
+        jobs.push({record, page});
       }
     }
-    return {pageCount: targets.pageCount, samples, failures};
-  } catch (error) {
-    return {pageCount: targets.pageCount || 0, samples: [], failures: [], error: error.message};
   }
+
+  let done = 0;
+  status.textContent = `Measuring 0 of ${jobs.length} images…`;
+  await runQueue(jobs, 5, async ({record, page}) => {
+    try {
+      const fetched = await chrome.runtime.sendMessage({type: 'fetch-image', url: page.url});
+      if (!fetched?.dataUrl) throw new Error(fetched?.error || 'Image fetch failed.');
+      const sample = await describeImage(fetched.dataUrl, page.page, page.region);
+      record.samples.push({...sample, sourceHash: fetched.sourceHash});
+    } catch (error) {
+      record.failures.push({page: page.page, reason: error.message});
+    }
+    status.textContent = `Measured ${++done} of ${jobs.length} images…`;
+  });
+  for (const record of Object.values(measurements)) {
+    record.samples.sort((a, b) => a.region - b.region);
+    record.failures.sort((a, b) => a.page - b.page);
+  }
+  return measurements;
 }
 
 async function finishComparison() {
@@ -167,11 +189,7 @@ async function finishComparison() {
   runButton.disabled = true;
   try {
     const {listing, targets} = pendingComparison;
-    const measurements = {};
-    for (const release of listing.releases) {
-      status.textContent = `Measuring ${release.name} (${Object.keys(measurements).length + 1}/${listing.releases.length})…`;
-      measurements[release.id] = await measureRelease(release, targets[release.id] || {pageCount: 0, pages: []});
-    }
+    const measurements = await measureAll(listing, targets);
     const decision = decide({complete: listing.complete, qualityModelCalibrated: false, releases: listing.releases}, measurements);
     status.textContent = `Chapter ${context.chapter} · ${listing.releases.length} providers · ${listing.complete ? 'provider list complete' : 'provider list completeness unverified'}`;
     render(listing.releases, measurements, listing.complete, decision.comparisons, decision);
@@ -188,16 +206,22 @@ async function finishComparison() {
 
 grantButton.addEventListener('click', async () => {
   if (!pendingComparison) return;
-  const origins = [...new Set(Object.values(pendingComparison.targets).flatMap(item => item.pages || [])
-    .filter(page => page.url).map(page => { try { const url = new URL(page.url); return url.protocol === 'https:' ? url.origin + '/*' : ''; } catch { return ''; } })
-    .filter(Boolean))];
-  let granted = origins.length === 0;
-  if (origins.length) {
-    try { granted = await chrome.permissions.request({origins}); }
-    catch (error) { status.textContent = 'Could not request image-host access: ' + error.message; }
+  if (grantButton.disabled) return;
+  grantButton.disabled = true;
+  runButton.disabled = true;
+  const {origins} = pendingComparison;
+  try {
+    if (!await chrome.permissions.request({origins})) {
+      status.textContent = 'Image access declined. Allow the listed hosts to retry or start a new comparison.';
+      return;
+    }
+    await finishComparison();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    grantButton.disabled = false;
+    runButton.disabled = false;
   }
-  if (!granted) status.textContent = 'Some image hosts were not allowed; inaccessible pages will be recorded as failures.';
-  await finishComparison();
 });
 
 function makeReport(releases, measurements, complete, comparisons, decision) {
@@ -218,6 +242,8 @@ function render(releases, measurements, complete, comparisons, decision) {
     for (const release of decision.choices) {
       const link = add(add(list, 'li', ''), 'a', release.name + ' · Open chapter');
       link.href = release.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
     }
   }
   if (decision.winner) {
@@ -269,17 +295,24 @@ function render(releases, measurements, complete, comparisons, decision) {
 
 runButton.addEventListener('click', async () => {
   runButton.disabled = true;
+  pendingComparison = null;
+  grantButton.hidden = true;
+  status.classList.remove('status-error');
+  const previous = result.querySelector('a[download]');
+  if (previous) URL.revokeObjectURL(previous.href);
   result.replaceChildren();
   try {
     status.textContent = 'Filtering the exact chapter and collecting provider pages…';
     const listing = await discover();
     if (!listing.releases.length) throw new Error('No matching provider rows were found. Confirm the chapter list is visible on the title page.');
     const targets = {};
-    for (const release of listing.releases) {
-      status.textContent = `Finding image hosts for ${release.name} (${Object.keys(targets).length + 1}/${listing.releases.length})…`;
+    let completed = 0;
+    status.textContent = `Checking ${listing.releases.length} readers…`;
+    await runQueue(listing.releases, 4, async release => {
       try { targets[release.id] = await inspectRelease(release); }
       catch (error) { targets[release.id] = {pageCount: 0, pages: [], error: error.message}; }
-    }
+      status.textContent = `Checked ${++completed} of ${listing.releases.length} readers…`;
+    });
     const hosts = [...new Set(Object.values(targets).flatMap(item => item.pages || []).filter(page => page.url)
       .flatMap(page => { try { const url = new URL(page.url); return url.protocol === 'https:' ? [url.host] : []; } catch { return []; } }))];
     status.textContent = hosts.length
@@ -296,9 +329,16 @@ runButton.addEventListener('click', async () => {
       }
       return;
     }
-    pendingComparison = {listing, targets};
+    const origins = hosts.map(host => 'https://' + host + '/*');
+    const authorized = await chrome.permissions.contains({origins});
+    pendingComparison = {listing, targets, origins};
+    if (authorized) {
+      await finishComparison();
+      return;
+    }
     if (Object.values(targets).some(item => item.error)) add(result, 'p', 'Some provider readers could not be inspected. Their failures will remain visible in the evidence report.');
-    runButton.hidden = true;
+    runButton.textContent = 'Start a new comparison';
+    runButton.disabled = false;
     grantButton.hidden = false;
   } catch (error) {
     status.textContent = error.message;

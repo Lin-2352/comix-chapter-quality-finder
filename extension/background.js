@@ -69,7 +69,7 @@ async function fetchImage(rawUrl) {
   if (!await chrome.permissions.contains({origins: [origin]})) {
     throw new Error('Grant access to provider image hosts from the comparison page first.');
   }
-  const response = await fetch(url.href, {credentials: 'omit', redirect: 'follow'});
+  const response = await fetch(url.href, {credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error('Image request returned HTTP ' + response.status + '.');
   const finalUrl = new URL(response.url);
   if (finalUrl.protocol !== 'https:' || finalUrl.port || finalUrl.username || finalUrl.password || !isPublicHostname(finalUrl.hostname)) {
