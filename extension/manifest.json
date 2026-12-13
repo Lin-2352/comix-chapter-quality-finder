@@ -1,0 +1,7 @@
+{
+ "manifest_version":3,"name":"Comix chapter quality finder","version":"0.1.0",
+ "description":"Compare releases for the chapter you are reading.",
+ "permissions":["storage"],"background":{"service_worker":"background.js"},
+ "content_scripts":[{"matches":["https://comix.li/title/*"],"js":["chapter.js"]}],
+ "options_page":"settings.html","action":{"default_title":"Configure comparison website"}
+}

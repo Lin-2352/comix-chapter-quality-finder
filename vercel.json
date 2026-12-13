@@ -1,0 +1,1 @@
+{"functions":{"api/compare.js":{"maxDuration":300,"includeFiles":"node_modules/@sparticuz/chromium/bin/**"}},"outputDirectory":"public"}
