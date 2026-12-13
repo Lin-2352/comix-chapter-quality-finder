@@ -33,3 +33,7 @@ details { border-top: 1px solid var(--line); margin-top: 14px }
 summary { padding: 12px 0; font-weight: 600; cursor: pointer }
 .provider { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px }
 .hosts { max-height: 175px; overflow: auto; font: 12px/1.75 monospace; white-space: pre-line }
+
+#compute { padding: 0; background: none; border: none; height: auto; margin: 14px 0 4px; color: #e2ebed }
+#cloud { width: 16px; height: 16px; margin: 0; accent-color: var(--mint) }
+#privacy { display: block; color: #afc0cb; font-size: 12px; line-height: 1.4 }

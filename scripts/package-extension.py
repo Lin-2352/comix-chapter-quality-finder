@@ -9,6 +9,7 @@ if not ranking_source.is_file():
     raise SystemExit(f"Shared ranking source missing: {ranking_source}")
 (extension / "ranking.js").write_bytes(ranking_source.read_bytes())
 (root / "public" / "ranking.js").write_bytes(ranking_source.read_bytes())
+(extension / "quality-core.js").write_bytes((root / "shared" / "quality-core.js").read_bytes())
 files = sorted(path for path in extension.iterdir() if path.is_file())
 if not files:
     raise SystemExit("No extension files found")

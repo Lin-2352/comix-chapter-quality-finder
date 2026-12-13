@@ -1,4 +1,5 @@
 import {decide} from './ranking.js';
+import {fetchImage} from './images.js';
 import {describeImage} from './quality.js';
 
 const byId = id => document.getElementById(id);
@@ -12,8 +13,16 @@ const context = {titleUrl: params.get('title'), chapter: params.get('chapter'), 
 let pendingComparison = null;
 const popup = !params.has('title');
 const chapterInput = byId('chapter');
+const cloud = byId('cloud');
+const lifecycle = new AbortController();
+cloud.addEventListener('change', () => {
+  byId('privacy').textContent = cloud.checked
+    ? 'Compare sends sampled images to Vercel for processing. Uncheck to process locally.'
+    : 'Sampled images are processed on this device.';
+});
 const temporaryTabs = new Set();
 window.addEventListener('pagehide', () => {
+  lifecycle.abort();
   for (const id of temporaryTabs) chrome.tabs.remove(id).catch(() => {});
 });
 
@@ -212,6 +221,31 @@ async function inspectRelease(release) {
   }
 }
 
+async function measureSample(page) {
+  const signal = AbortSignal.any([lifecycle.signal, AbortSignal.timeout(14000)]);
+  const blob = await fetchImage(page.url, signal);
+  if (cloud.checked) {
+    if (blob.size > 4 * 1024 * 1024) throw new Error('Image exceeds 4 MB. Retry in local mode.');
+    const response = await fetch('https://comix-chapter-quality-finder.vercel.app/api/sample', {
+      method: 'POST', body: blob, headers: {'Content-Type': 'application/octet-stream'},
+      credentials: 'omit', redirect: 'error', signal
+    });
+    if (!response.ok) throw new Error('Vercel returned HTTP ' + response.status + '. Retry in local mode.');
+    const sample = await response.json();
+    if (!Array.isArray(sample.tiles) || !sample.sourceHash) throw new Error('Invalid sample response.');
+    return {...sample, page: page.page, region: page.region};
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const sample = await describeImage(url, page.page, page.region);
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    const sourceHash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+    return {...sample, sourceHash};
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function measureAll(listing, targets) {
   const measurements = {};
   const jobs = [];
@@ -234,10 +268,7 @@ async function measureAll(listing, targets) {
   status.textContent = `Measuring 0 of ${jobs.length} images…`;
   await runQueue(jobs, 5, async ({record, page}) => {
     try {
-      const fetched = await chrome.runtime.sendMessage({type: 'fetch-image', url: page.url});
-      if (!fetched?.dataUrl) throw new Error(fetched?.error || 'Image fetch failed.');
-      const sample = await describeImage(fetched.dataUrl, page.page, page.region);
-      record.samples.push({...sample, sourceHash: fetched.sourceHash});
+      record.samples.push(await measureSample(page));
     } catch (error) {
       record.failures.push({page: page.page, reason: error.message});
     }
@@ -259,6 +290,7 @@ async function finishComparison() {
     const {listing, targets} = pendingComparison;
     chapterInput.disabled = true;
     progress.hidden = false;
+    cloud.disabled = true;
     const measurements = await measureAll(listing, targets);
     const decision = decide({complete: listing.complete, qualityModelCalibrated: false, releases: listing.releases}, measurements);
     status.textContent = `Chapter ${context.chapter} · ${listing.releases.length} providers · ${listing.complete ? 'provider list complete' : 'provider list completeness unverified'}`;
@@ -270,6 +302,7 @@ async function finishComparison() {
     chapterInput.disabled = false;
     runButton.textContent = 'Compare again';
   } finally {
+    cloud.disabled = false;
     progress.hidden = true;
     chapterInput.disabled = false;
     grantButton.disabled = false;
@@ -293,6 +326,7 @@ grantButton.addEventListener('click', async () => {
   } catch (error) {
     status.textContent = error.message;
   } finally {
+    cloud.disabled = false;
     progress.hidden = true;
     chapterInput.disabled = false;
     grantButton.disabled = false;
@@ -301,7 +335,7 @@ grantButton.addEventListener('click', async () => {
 });
 
 function makeReport(releases, measurements, complete, comparisons, decision) {
-  return {schema: 'comix-quality-report/v1', createdAt: new Date().toISOString(), titleUrl: context.titleUrl,
+  return {schema: 'comix-quality-report/v1', processing: cloud.checked ? 'vercel' : 'local', createdAt: new Date().toISOString(), titleUrl: context.titleUrl,
     title: context.titleUrl, chapter: context.chapter, complete, qualityModelCalibrated: false, releases, measurements,
     comparisons, decision: {status: decision.status, winnerId: decision.winner?.id || null,
       choiceIds: (decision.choices || []).map(release => release.id),
@@ -447,6 +481,7 @@ runButton.addEventListener('click', async () => {
       link.rel = 'noopener noreferrer';
     }
   } finally {
+    cloud.disabled = false;
     progress.hidden = true;
     if (!pendingComparison) {
       runButton.disabled = false;

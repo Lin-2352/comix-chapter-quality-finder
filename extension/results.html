@@ -14,6 +14,8 @@
       <label id="chapter-field" hidden>Ch. <input id="chapter" aria-label="Chapter number" inputmode="decimal" placeholder="33" maxlength="9"></label>
       <button id="run" type="button">Compare releases</button>
     </div>
+    <label id="compute"><input id="cloud" type="checkbox" checked> Analyze samples on Vercel</label>
+    <small id="privacy">Compare sends sampled images to Vercel for processing. Uncheck to process locally.</small>
     <progress id="progress" hidden></progress>
     <p id="status" role="status">Finding your chapter…</p>
     <button id="grant-hosts" type="button" hidden>Allow image access &amp; compare</button>

@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Panelcheck for Comix",
-  "version": "0.6.0",
-  "description": "Compare image evidence for Comix chapter releases in your browser.",
+  "version": "0.7.0",
+  "description": "Compare Comix chapter releases with on-demand Vercel analysis or local processing.",
   "permissions": [
     "tabs",
     "scripting"
   ],
   "host_permissions": [
-    "https://comix.li/*"
+    "https://comix.li/*",
+    "https://comix-chapter-quality-finder.vercel.app/*"
   ],
   "optional_host_permissions": [
     "https://*/*"

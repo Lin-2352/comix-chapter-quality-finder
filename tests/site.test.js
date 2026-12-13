@@ -21,7 +21,7 @@ test('Vercel and Render configurations publish the same static directory', async
   const render = await readFile(new URL('../render.yaml', import.meta.url), 'utf8');
   assert.equal(vercel.framework, null);
   assert.equal(vercel.buildCommand, '');
-  assert.equal(vercel.installCommand, '');
+  assert.equal(vercel.installCommand, 'npm ci --omit=dev');
   assert.equal(vercel.outputDirectory, 'public');
   assert.match(render, /type:\s*web/);
   assert.match(render, /runtime:\s*static/);
@@ -92,7 +92,7 @@ test('PWA and self-contained extension use the same canonical ranking module', a
 
 test('extension requests image access only after discovery and uses exact HTTPS host origins', async () => {
   const manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
-  const background = await readFile(new URL('../extension/background.js', import.meta.url), 'utf8');
+  const background = await readFile(new URL('../extension/images.js', import.meta.url), 'utf8');
   const results = await readFile(new URL('../extension/results.js', import.meta.url), 'utf8');
   assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
   assert.match(results, /grantButton\.addEventListener\('click'/);

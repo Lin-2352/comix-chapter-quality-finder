@@ -11,6 +11,12 @@ Comix requests and image decoding stay in the browser. The project does not send
 
 The image metrics have synthetic coverage but are not yet calibrated against manually matched live pages. Until that validation is complete, reports with multiple eligible releases deliberately show no quality winner. A sole verified official release can still be identified by the selection policy, clearly labeled as a policy choice.
 
+## On-demand processing
+
+Panelcheck 0.7 uses Vercel by default when you compare. Chrome locates the readers, fetches up to five approved samples per release and posts each image (up to 4 MiB) to /api/sample. This function uses Sharp to decode and calculate detail measurements in memory. The request contains image bytes, without chapter URLs or Comix cookies. The extension compares the returned measurements locally. Clear **Analyze samples on Vercel** before comparing for local processing. Render hosts the static viewer and ZIP only.
+
+Closing the popup cancels client requests. Already accepted work can finish. There is no keepalive or reserved GPU. Network, site verification and permission delays affect elapsed time. The public endpoint checks request origin and limits image sizes. Origin checks alone cannot enforce a per-user quota.
+
 ## Run locally
 
 Requires Node.js 22 or later. Python 3 is needed only to regenerate the Android extension ZIP.
@@ -39,8 +45,8 @@ Android: download the extension bundle from the hosted viewer, extract it on the
 
 Both configurations publish only `public/`:
 
-- **Vercel Hobby**: open [New Project](https://vercel.com/new/import), connect GitHub if prompted, and import `Lin-2352/comix-chapter-quality-finder` from `main`. Grant Vercel access to this private repo if requested. `vercel.json` selects the Other preset, skips build and dependency installation, and serves `public/` directly. Confirm the project is on Hobby and review any optional paid features before deploying.
-- **Render Free**: open the [Render Dashboard](https://dashboard.render.com/), connect GitHub and grant Render's GitHub App access to this private repo, then choose **New > Blueprint** and select `main`. Review `render.yaml` before applying: it defines one static site publishing `public/`, no database or compute web service, and skips dependency installation. Confirm the service plan is Free before deploying.
+- **Vercel Hobby**: open [New Project](https://vercel.com/new/import), connect GitHub if prompted, and import `Lin-2352/comix-chapter-quality-finder` from `main`. Grant Vercel access to this repository if requested. `vercel.json` selects the Other preset, installs production dependencies for the image function, and serves `public/` directly. Confirm the project is on Hobby and review any optional paid features before deploying.
+- **Render Free**: open the [Render Dashboard](https://dashboard.render.com/), connect GitHub and grant Render's GitHub App access to this repository, then choose **New > Blueprint** and select `main`. Review `render.yaml` before applying: it defines one static site publishing `public/`, no database or compute web service, and skips dependency installation. Confirm the service plan is Free before deploying.
 
 After each deployment, record its HTTPS URL, then check `/`, `/manifest.webmanifest`, `/sw.js`, `/icon-192.png`, `/icon-512.png`, and `/comix-quality-finder-extension.zip` from a second browser with the local server stopped. Import a report to confirm local-only handling. Review each provider's usage and billing pages; free plans have limits and are not an unlimited-uptime guarantee. Render static sites do not sleep like its free compute web services.
 
