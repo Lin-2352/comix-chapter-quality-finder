@@ -19,7 +19,8 @@ export function describeGray(width, height, gray) {
     const deviation = Math.sqrt(bins.reduce((sum, value) => sum + (value - mean) ** 2, 0) / bins.length);
     if (deviation < 8 || gradient < 500) continue;
     const key = Array.from(bins, value => Math.round((value - mean) / Math.max(1, deviation) * 25));
-    tiles.push({key, detail: secondDifference / Math.max(1, gradient)});
+    tiles.push({key, detail: secondDifference / Math.max(1, gradient),
+      rect: {x: 0, y: top, width, height: 64}});
   }
   return {tiles};
 }

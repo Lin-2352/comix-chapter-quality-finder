@@ -65,6 +65,10 @@ function compareMeasurements(left, right) {
     if (!matches.length) continue;
     const deltas = matches.map(({a: x, b: y}) => Math.log((x.detail + 0.0001) / (y.detail + 0.0001)));
     evidence.push({region: a.region, matchedTiles: matches.length, detailDelta: median(deltas),
+      leftPage: a.page, rightPage: b.page,
+      matchedCrops: matches.filter(({a, b}) => a.rect && b.rect).map(({a, b, distance}) => ({
+        left: a.rect, right: b.rect, distance, leftDetail: a.detail, rightDetail: b.detail,
+      })),
       samePixels: !!a.sourceHash && a.sourceHash === b.sourceHash});
   }
 
