@@ -46,3 +46,7 @@ Date: 2026-12-13 (Asia/Kolkata)
 - Static PWA assets have only been checked locally; installation/offline behavior and public HTTPS endpoints are not yet verified because the sites are not deployed.
 - The Android route now has an install bundle and a responsive comparison page, but no Android device is connected. Vivaldi Android install, page injection, permission prompts, memory behavior and successful comparison remain unverified.
 - ADB reports no connected device in the latest workspace check. Live Android lookup is implemented through the Vivaldi extension path but remains unverified on a device; the report-import PWA alone does not perform lookup.
+
+### Desktop extension smoke on Chapter 33
+
+Installed the unpacked extension in the user's regular Chrome 158 profile. The live title search showed eight releases, including the new KaynScan release 12011794. The Compare releases button opened the extension results page for Chapter 33. Find releases and image hosts started and reported KaynScan as release 1 of 8. At the last observation host discovery was still on KaynScan, so permission approval, completed measurement, export and a quality winner were not verified. The live Tapas reader showed 138 page containers and three initially loaded 940 x 1848 images. All 24 local tests passed.
