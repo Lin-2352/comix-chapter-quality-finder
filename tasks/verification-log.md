@@ -6,6 +6,7 @@ Date: 2026-12-13 (Asia/Kolkata)
 
 | Check | Input/command | Expected | Observed | Evidence |
 |---|---|---|---|---|
+| Clean dependency install and full suite | Copy source/test/config inputs to a fresh temporary directory; `npm ci --prefix <temp>`; `npm test --prefix <temp>`; `npm audit --prefix <temp>` | Lockfile installs from scratch; all tests pass; no known vulnerabilities | Passed: clean install added 5 packages; all 21 tests passed; audit found 0 vulnerabilities. The first temporary run omitted the root hosting manifests; after adding `vercel.json` and `render.yaml` to the verification copy, the full suite passed. The repository worktree was not changed by installation. | Temporary Windows directory `comix-clean-install-f040c50cc4d44b6c9d3badc6034b58b4` remains in `%TEMP%`; removal was rejected by execution policy, 2026-12-13 |
 | Ranking and image fixtures | `npm test` | All synthetic policy and image cases pass | 11 tests passed, 0 failed | Terminal output during this session; test sources in `tests/` |
 | Dependency audit | `npm audit` | No known dependency vulnerabilities | 0 vulnerabilities | Terminal output during this session |
 | Static site response | `npm start`, then `GET http://127.0.0.1:8787/` | Site HTML returned | HTTP 200, `text/html; charset=utf-8` | Local smoke check; server stopped afterward |
