@@ -1,4 +1,4 @@
-import {compareQuality, decide} from '../public/ranking.js';
+import {compareQuality, decide} from './ranking.js';
 import {describeImage} from './quality.js';
 
 const byId = id => document.getElementById(id);

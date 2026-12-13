@@ -4,6 +4,11 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 root = Path(__file__).resolve().parents[1]
 extension = root / "extension"
 output = root / "public" / "comix-quality-finder-extension.zip"
+ranking_source = root / "shared" / "ranking.js"
+if not ranking_source.is_file():
+    raise SystemExit(f"Shared ranking source missing: {ranking_source}")
+(extension / "ranking.js").write_bytes(ranking_source.read_bytes())
+(root / "public" / "ranking.js").write_bytes(ranking_source.read_bytes())
 files = sorted(path for path in extension.iterdir() if path.is_file())
 if not files:
     raise SystemExit("No extension files found")

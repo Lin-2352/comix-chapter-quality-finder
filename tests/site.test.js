@@ -67,6 +67,23 @@ test('Android extension bundle contains the current extension source', async () 
   }
   const sourceFiles = (await import('node:fs/promises')).readdir(new URL('../extension/', import.meta.url));
   assert.deepEqual(names.sort(), (await sourceFiles).sort());
+  for (const name of names.filter(path => path.endsWith('.js'))) {
+    const source = await readFile(new URL('../extension/' + name, import.meta.url), 'utf8');
+    for (const [, specifier] of source.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
+      assert.ok(specifier.startsWith('./'), `${name} imports outside its extension root: ${specifier}`);
+      assert.ok(names.includes(specifier.slice(2)), `${name} imports missing bundle file: ${specifier}`);
+    }
+  }
+});
+
+test('PWA and self-contained extension use the same canonical ranking module', async () => {
+  const canonical = await readFile(new URL('../shared/ranking.js', import.meta.url));
+  const pwa = await readFile(new URL('../public/ranking.js', import.meta.url));
+  const extension = await readFile(new URL('../extension/ranking.js', import.meta.url));
+  const results = await readFile(new URL('../extension/results.js', import.meta.url), 'utf8');
+  assert.deepEqual(pwa, canonical);
+  assert.deepEqual(extension, canonical);
+  assert.match(results, /from '\.\/ranking\.js'/);
 });
 
 test('extension requests image access only after discovery and uses exact HTTPS host origins', async () => {

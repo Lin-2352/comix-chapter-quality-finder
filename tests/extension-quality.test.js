@@ -43,3 +43,22 @@ test('ranking consumes samples produced by the extension pixel metric', async ()
   assert.equal(result.matchedRegions, 3, JSON.stringify(result));
   assert.ok(Number.isFinite(result.detailDelta));
 });
+
+test('extension pixel metric does not reward common compression or upscale artifacts', async () => {
+  const source = await sharp(artwork(57)).png().toBuffer();
+  const tiny = await sharp(source).resize(100).png().toBuffer();
+  const variants = [
+    await sharp(source).jpeg({quality: 7}).toBuffer(),
+    await sharp(tiny).resize(800).png().toBuffer(),
+    await sharp(tiny).resize(800).sharpen({sigma: 2, m1: 2, m2: 4}).png().toBuffer()
+  ];
+  const asMeasurement = async bytes => {
+    const descriptor = await describe(bytes);
+    return {pageCount: 3, samples: [0.1, 0.5, 0.9].map((region, index) => ({...descriptor, page: index + 1, region}))};
+  };
+  const clean = await asMeasurement(source);
+  for (const variant of variants) {
+    const comparison = compareQuality(clean, await asMeasurement(variant));
+    assert.notEqual(comparison.status, 'right-higher-measured-detail', JSON.stringify(comparison));
+  }
+});

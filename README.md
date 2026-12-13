@@ -33,7 +33,7 @@ Open `http://localhost:8787` to import a report. The website serves files from `
 
 Android: download the extension bundle from the hosted viewer, extract it on the device, open Vivaldi's Extensions manager, enable Developer mode and choose **Load unpacked**. Open the extracted extension folder. Vivaldi documents Android extension support and manual unpacked loading, but notes that compatibility varies. The comparison UI is responsive; the workflow still requires verification on a connected device. Chrome for Android is not supported. See [Vivaldi's Android extension instructions](https://help.vivaldi.com/android/android-tools/extensions-on-android/).
 
-After changing extension files, regenerate the static download with `npm run package:extension` and commit `public/comix-quality-finder-extension.zip` along with the source.
+`shared/ranking.js` is the canonical ranking policy. `npm run package:extension` syncs it into the static PWA and the self-contained extension bundle, then regenerates the Android ZIP. After changing the ranking policy or extension files, run this command and commit the generated copies and archive with the source.
 
 ## Deploy the same static site to both free targets
 

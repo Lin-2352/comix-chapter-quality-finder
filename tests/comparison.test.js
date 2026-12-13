@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {describePage} from '../lib/images.js';
-import {decide} from '../public/ranking.js';
+import {compareQuality, decide} from '../public/ranking.js';
 import {validateInput} from '../lib/comix.js';
 
 function list(flags){
@@ -31,6 +31,26 @@ test('incomplete data, unknown badges, close results and exact pixel ties',()=>{
  assert.equal(decide(list([true,true]),{0:measure(1),1:measure(1.01)}).winner,null);
  assert.equal(decide(list([true,true]),{0:measure(1,'same'),1:measure(1,'same')}).winner.id,'0');
  assert.equal(decide(list([true,false]),{}).winner.id,'0');
+});
+test('duplicate region samples cannot inflate matched coverage and exact ties sort IDs consistently',()=>{
+ const template=measure(1).samples[0];
+ const duplicated={samples:[0,1,2].map(()=>({...template,region:.5}))};
+ const oneRegion={samples:[{...measure(2).samples[0],region:.5}]};
+ const comparison=compareQuality(duplicated,oneRegion);
+ assert.equal(comparison.status,'insufficient-match');assert.equal(comparison.matchedRegions,1);
+ const releases=[{id:'2',official:true,name:'Two'},{id:'10',official:true,name:'Ten'}];
+ const measurements={'2':measure(1,'same'),'10':measure(1,'same')};
+ for(const ordered of [releases,releases.toReversed()]){
+  const result=decide({complete:true,qualityModelCalibrated:true,releases:ordered},measurements);
+  assert.equal(result.winner.id,'10');
+ }
+});
+test('a failed sampled page blocks pairwise quality conclusions',()=>{
+ const complete=measure(1);
+ const failed={...measure(2),failures:[{page:4,reason:'HTTP 403'}]};
+ const result=compareQuality(complete,failed);
+ assert.equal(result.status,'insufficient-match');
+ assert.equal(result.reason,'measurement-incomplete');
 });
 test('live results stay recommendation-free until quality thresholds are calibrated',()=>{
  const releases=list([false,false]).releases;

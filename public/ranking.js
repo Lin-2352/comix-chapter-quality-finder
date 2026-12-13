@@ -35,31 +35,49 @@ function tileMatches(left, right) {
   return matches;
 }
 
+function matchSamples(left, right) {
+  const candidates = [];
+  for (let aIndex = 0; aIndex < left.length; aIndex++) {
+    for (let bIndex = 0; bIndex < right.length; bIndex++) {
+      const distance = Math.abs(left[aIndex].region - right[bIndex].region);
+      if (distance <= 0.025) candidates.push({aIndex, bIndex, distance});
+    }
+  }
+  candidates.sort((a, b) => a.distance - b.distance || a.aIndex - b.aIndex || a.bIndex - b.bIndex);
+  const usedLeft = new Set();
+  const usedRight = new Set();
+  const pairs = [];
+  for (const pair of candidates) {
+    if (usedLeft.has(pair.aIndex) || usedRight.has(pair.bIndex)) continue;
+    usedLeft.add(pair.aIndex);
+    usedRight.add(pair.bIndex);
+    pairs.push({a: left[pair.aIndex], b: right[pair.bIndex]});
+  }
+  return pairs;
+}
+
 function compareMeasurements(left, right) {
   const aSamples = left?.samples || [];
   const bSamples = right?.samples || [];
   const evidence = [];
-  for (const a of aSamples) {
-    const b = bSamples.find(sample => Math.abs(sample.region - a.region) <= 0.025);
-    if (!b) continue;
+  for (const {a, b} of matchSamples(aSamples, bSamples)) {
     const matches = tileMatches(a.tiles, b.tiles);
     if (!matches.length) continue;
     const deltas = matches.map(({a: x, b: y}) => Math.log((x.detail + 0.0001) / (y.detail + 0.0001)));
-    evidence.push({region: a.region, matchedTiles: matches.length, detailDelta: median(deltas)});
+    evidence.push({region: a.region, matchedTiles: matches.length, detailDelta: median(deltas),
+      samePixels: !!a.sourceHash && a.sourceHash === b.sourceHash});
   }
 
   const matchedTiles = evidence.reduce((sum, item) => sum + item.matchedTiles, 0);
   const result = {status: 'insufficient-match', matchedRegions: evidence.length, matchedTiles, evidence};
+  const incompleteMeasurement = [left, right].some(measurement => measurement?.error || measurement?.failures?.length);
+  if (incompleteMeasurement) return {...result, reason: 'measurement-incomplete'};
   if (evidence.length < MIN_REGIONS || matchedTiles < MIN_MATCHED_TILES) return result;
 
   const delta = median(evidence.map(item => item.detailDelta));
   if (!Number.isFinite(delta)) return result;
   if (Math.abs(delta) < Math.log(1.05)) {
-    const allSamePixels = evidence.every(({region}) => {
-      const a = aSamples.find(sample => Math.abs(sample.region - region) <= 0.025);
-      const b = bSamples.find(sample => Math.abs(sample.region - region) <= 0.025);
-      return a?.sourceHash && a.sourceHash === b?.sourceHash;
-    });
+    const allSamePixels = evidence.every(item => item.samePixels);
     return {...result, status: allSamePixels ? 'identical-artwork' : 'no-clear-difference', detailDelta: delta};
   }
   if (Math.abs(delta) < WIN_MARGIN) return {...result, status: 'close', detailDelta: delta};
@@ -84,7 +102,7 @@ function winnerFrom(releases, comparisons) {
     const pair = comparisons.find(item => item.left === candidate.id && item.right === other.id) ||
       comparisons.find(item => item.left === other.id && item.right === candidate.id);
     if (!pair) return false;
-    if (pair.status === 'identical-artwork') return String(candidate.id).localeCompare(String(other.id)) < 0;
+    if (pair.status === 'identical-artwork') return String(candidate.id) < String(other.id);
     if (pair.status === 'left-higher-measured-detail') return pair.left === candidate.id;
     if (pair.status === 'right-higher-measured-detail') return pair.right === candidate.id;
     return false;
