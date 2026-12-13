@@ -54,7 +54,9 @@ function collectVisible(chapter) {
       const badgeValues = group ? [group, ...group.querySelectorAll('[aria-label],[title],[data-official],[data-verified]')]
         .flatMap(node => ['aria-label', 'title', 'data-official', 'data-verified'].map(name => node.getAttribute(name)).filter(Boolean)) : [];
       const official = badgeValues.some(value => /unofficial|not[-\s]?official|^(false|0|no)$/i.test(value.trim())) ? false
-        : badgeValues.some(value => /official|verified/i.test(value)) ? true : null;
+        : badgeValues.some(value => /^(official|verified)$/i.test(value.trim())) ? true
+        : group?.matches('a.mchap-row__group:not(.is-official)[href^="/groups/"]') &&
+          group.querySelector(':scope > svg > path[d^="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4"]') ? false : null;
       return {id: match?.[1] || '', url: link.href, name: group?.textContent.trim() || 'Unknown group',
         official};
     }).filter(Boolean);
@@ -90,7 +92,9 @@ async function filterAndCollect(tabId) {
         const badgeValues = group ? [group, ...group.querySelectorAll('[aria-label],[title],[data-official],[data-verified]')]
           .flatMap(node => ['aria-label', 'title', 'data-official', 'data-verified'].map(name => node.getAttribute(name)).filter(Boolean)) : [];
         const official = badgeValues.some(value => /unofficial|not[-\s]?official|^(false|0|no)$/i.test(value.trim())) ? false
-          : badgeValues.some(value => /official|verified/i.test(value)) ? true : null;
+          : badgeValues.some(value => /^(official|verified)$/i.test(value.trim())) ? true
+        : group?.matches('a.mchap-row__group:not(.is-official)[href^="/groups/"]') &&
+          group.querySelector(':scope > svg > path[d^="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4"]') ? false : null;
         return {id: match?.[1] || '', url: link.href, name: group?.textContent.trim() || 'Unknown group',
           official};
       }).filter(Boolean);
