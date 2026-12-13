@@ -1,4 +1,4 @@
-import {compareQuality, decide} from './ranking.js';
+import {decide} from './ranking.js';
 import {describeImage} from './quality.js';
 
 const byId = id => document.getElementById(id);
@@ -172,16 +172,9 @@ async function finishComparison() {
       status.textContent = `Measuring ${release.name} (${Object.keys(measurements).length + 1}/${listing.releases.length})…`;
       measurements[release.id] = await measureRelease(release, targets[release.id] || {pageCount: 0, pages: []});
     }
-    const comparisons = [];
-    for (let i = 0; i < listing.releases.length; i++) {
-      for (let j = i + 1; j < listing.releases.length; j++) {
-        comparisons.push({left: listing.releases[i].id, right: listing.releases[j].id,
-          ...compareQuality(measurements[listing.releases[i].id], measurements[listing.releases[j].id])});
-      }
-    }
     const decision = decide({complete: listing.complete, qualityModelCalibrated: false, releases: listing.releases}, measurements);
     status.textContent = `Chapter ${context.chapter} · ${listing.releases.length} providers · ${listing.complete ? 'provider list complete' : 'provider list completeness unverified'}`;
-    render(listing.releases, measurements, listing.complete, comparisons, decision);
+    render(listing.releases, measurements, listing.complete, decision.comparisons, decision);
     pendingComparison = null;
     grantButton.hidden = true;
     runButton.hidden = false;
