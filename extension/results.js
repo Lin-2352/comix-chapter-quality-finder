@@ -41,6 +41,9 @@ async function waitComplete(tabId, timeoutMs = 45000) {
 }
 
 function collectVisible(chapter) {
+  const allGroupsSelected = [...document.querySelectorAll('button,[role="button"],[role="combobox"]')]
+    .some(node => node.getClientRects().length && node.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === 'all groups');
+  if (!allGroupsSelected) return {error: 'Set the chapter provider filter to All groups, then retry.'};
   const rows = [...document.querySelectorAll('.mchap-row')]
     .filter(row => row.querySelector('.mchap-row__ch')?.textContent.trim() === 'Ch.' + chapter)
     .map(row => {
@@ -63,6 +66,9 @@ function collectVisible(chapter) {
 
 async function filterAndCollect(tabId) {
   const first = await execute(tabId, async chapter => {
+    const allGroupsSelected = [...document.querySelectorAll('button,[role="button"],[role="combobox"]')]
+      .some(node => node.getClientRects().length && node.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === 'all groups');
+    if (!allGroupsSelected) return {error: 'Set the chapter provider filter to All groups, then retry.'};
     let input = null;
     for (let attempt = 0; attempt < 30 && !input; attempt++) {
       input = document.querySelector('input[placeholder^="Search chapter"],input[aria-label="Search chapter"]');
@@ -102,6 +108,7 @@ async function filterAndCollect(tabId) {
     await execute(tabId, () => document.querySelector('.mchap-foot button[aria-label="Next page"]')?.click());
     await pause(900);
     page = await execute(tabId, collectVisible, [context.chapter]);
+    if (page?.error) throw new Error(page.error);
     if (!page || page.signature === previousSignature) break;
     for (const release of page?.rows || []) releases.set(release.id, release);
   }
@@ -113,9 +120,15 @@ async function filterAndCollect(tabId) {
 
 async function discover() {
   let source = Number.isInteger(context.sourceTabId) ? await chrome.tabs.get(context.sourceTabId).catch(() => null) : null;
-  let targetTabId = source?.id;
-  let temporary = false;
-  if (!source || !source.url?.startsWith(context.titleUrl)) {
+  let onTitlePage = false;
+  try {
+    const expected = new URL(context.titleUrl);
+    const actual = new URL(source?.url || '');
+    onTitlePage = actual.origin === expected.origin && actual.pathname.replace(/\/$/, '') === expected.pathname.replace(/\/$/, '');
+  } catch {}
+  let targetTabId = onTitlePage ? source.id : null;
+  let temporary = !onTitlePage;
+  if (temporary) {
     const tab = await chrome.tabs.create({url: context.titleUrl, active: false});
     targetTabId = tab.id;
     temporary = true;

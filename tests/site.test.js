@@ -84,6 +84,14 @@ test('extension requests image access only after discovery and uses exact HTTPS 
   assert.doesNotMatch(results, /\*\.site/);
 });
 
+test('extension refuses a partial group filter and opens the title list from reader pages', async () => {
+  const results = await readFile(new URL('../extension/results.js', import.meta.url), 'utf8');
+  assert.equal((results.match(/Set the chapter provider filter to All groups/g) || []).length, 2);
+  assert.match(results, /onTitlePage = actual\.origin === expected\.origin/);
+  assert.match(results, /if \(temporary\) \{/);
+  assert.match(results, /if \(page\?\.error\) throw new Error\(page\.error\)/);
+});
+
 test('Comix URL validator rejects deceptive hosts, credentials and invalid paths', () => {
   for (const url of ['http://127.0.0.1', 'https://comix.li.evil.test/title/a-b', 'https://user@comix.li/title/a-b']) {
     assert.throws(() => validateInput(url, '33'));
