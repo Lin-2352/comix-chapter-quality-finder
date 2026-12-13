@@ -67,7 +67,7 @@ function collectVisible(chapter) {
 }
 
 async function filterAndCollect(tabId) {
-  const first = await execute(tabId, async chapter => {
+  const filterError = await execute(tabId, async chapter => {
     const allGroupsSelected = [...document.querySelectorAll('button,[role="button"],[role="combobox"]')]
       .some(node => node.getClientRects().length && node.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === 'all groups');
     if (!allGroupsSelected) return {error: 'Set the chapter provider filter to All groups, then retry.'};
@@ -82,27 +82,9 @@ async function filterAndCollect(tabId) {
     input.dispatchEvent(new Event('input', {bubbles: true}));
     input.dispatchEvent(new Event('change', {bubbles: true}));
     await new Promise(resolve => setTimeout(resolve, 1200));
-    const rows = [...document.querySelectorAll('.mchap-row')]
-      .filter(row => row.querySelector('.mchap-row__ch')?.textContent.trim() === 'Ch.' + chapter)
-      .map(row => {
-        const link = row.querySelector('.mchap-row__primary');
-        const group = row.querySelector('.mchap-row__group');
-        if (!link) return null;
-        const match = link.pathname.match(/\/(\d+)-chapter-/);
-        const badgeValues = group ? [group, ...group.querySelectorAll('[aria-label],[title],[data-official],[data-verified]')]
-          .flatMap(node => ['aria-label', 'title', 'data-official', 'data-verified'].map(name => node.getAttribute(name)).filter(Boolean)) : [];
-        const official = badgeValues.some(value => /unofficial|not[-\s]?official|^(false|0|no)$/i.test(value.trim())) ? false
-          : badgeValues.some(value => /^(official|verified)$/i.test(value.trim())) ? true
-        : group?.matches('a.mchap-row__group:not(.is-official)[href^="/groups/"]') &&
-          group.querySelector(':scope > svg > path[d^="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4"]') ? false : null;
-        return {id: match?.[1] || '', url: link.href, name: group?.textContent.trim() || 'Unknown group',
-          official};
-      }).filter(Boolean);
-    const footer = document.querySelector('.mchap-foot__hint')?.textContent.trim() || '';
-    const next = document.querySelector('.mchap-foot button[aria-label="Next page"]');
-    return {rows, footer, nextEnabled: !!next && !next.disabled && next.getAttribute('aria-disabled') !== 'true',
-      signature: rows.map(row => row.id).join(',')};
   }, [context.chapter]);
+  if (filterError?.error) throw new Error(filterError.error);
+  const first = await execute(tabId, collectVisible, [context.chapter]);
   if (first?.error) throw new Error(first.error);
   const releases = new Map(first?.rows?.map(release => [release.id, release]) || []);
   let page = first;
