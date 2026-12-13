@@ -51,3 +51,5 @@ Direct HTTP returned 403. The existing Chrome 158 profile initially displayed a 
 - Chapter 35 (6) — 11853803, 11825621, 11536679, 11114282, 9904435, 9817063
 
 Reader 9904378 showed 138 .rpage-page containers. The first three images with nonzero natural width measured 940 × 1848 each. This verifies browser access and sampled dimensions only. Full decoding, badge semantics, extension results and a quality winner remain unverified.
+
+Live Chapter 33 badge inspection confirmed that releases 9904378 and 9817056 both use the is-official class and an SVG labeled Official. The other five rows have plain group links with a group icon. The current extension recognizes the two positive labels, but treats the unmarked rows as unknown. End-to-end ranking remains unverified.
