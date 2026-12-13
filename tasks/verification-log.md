@@ -30,4 +30,4 @@ Date: 2026-12-13 (Asia/Kolkata)
 - Vercel and Render CLIs are not installed, no account authentication is configured, and neither deployment has been created.
 - Static PWA assets have only been checked locally; installation/offline behavior and public HTTPS endpoints are not yet verified because the sites are not deployed.
 - The Android route now has an install bundle and a responsive comparison page, but no Android device is connected. Vivaldi Android install, page injection, permission prompts, memory behavior and successful comparison remain unverified.
-- ADB reports no connected device in the prior workspace check. Android live lookup remains unverified and currently is not implemented by the report-import website.
+- ADB reports no connected device in the latest workspace check. Live Android lookup is implemented through the Vivaldi extension path but remains unverified on a device; the report-import PWA alone does not perform lookup.
