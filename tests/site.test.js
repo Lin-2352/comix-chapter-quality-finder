@@ -19,6 +19,9 @@ test('static mobile site states its local-only report handling and Android limit
 test('Vercel and Render configurations publish the same static directory', async () => {
   const vercel = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   const render = await readFile(new URL('../render.yaml', import.meta.url), 'utf8');
+  assert.equal(vercel.framework, null);
+  assert.equal(vercel.buildCommand, '');
+  assert.equal(vercel.installCommand, '');
   assert.equal(vercel.outputDirectory, 'public');
   assert.match(render, /type:\s*web/);
   assert.match(render, /runtime:\s*static/);

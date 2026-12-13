@@ -39,7 +39,7 @@ Android: download the extension bundle from the hosted viewer, extract it on the
 
 Both configurations publish only `public/`:
 
-- **Vercel Hobby**: import this repository; `vercel.json` sets the output directory to `public`. Do not enable paid add-ons. Hobby quotas apply.
+- **Vercel Hobby**: import this repository; `vercel.json` selects the Other preset, skips build and dependency installation, and serves `public/` directly. Do not enable paid add-ons. Hobby quotas apply.
 - **Render Free**: create a Blueprint from `render.yaml`. It creates a static site from `public/`, not a compute web service. Render's static sites avoid web-service sleep behavior, but included usage limits still apply.
 
 No deployment has been made yet because no provider CLI/account authentication is configured in this workspace. Check each dashboard before deploying to confirm there are no paid services or add-ons.
