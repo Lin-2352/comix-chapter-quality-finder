@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import sharp from 'sharp';
+import {describeGray} from '../extension/quality-core.js';
+import {compareQuality} from '../public/ranking.js';
+
+function artwork(seed) {
+  const strokes = Array.from({length: 90}, (_, index) => {
+    const x = (index * 43 + seed * 7) % 380;
+    const y = (index * 67 + seed * 13) % 720;
+    return `<path d="M${x} ${y}q9 16 39 12" stroke="#31384b" stroke-width="${1 + index % 6}" fill="none"/>`;
+  }).join('');
+  return Buffer.from(`<svg width="400" height="760" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="760" fill="#e8e2dc"/>${strokes}</svg>`);
+}
+
+async function describe(bytes) {
+  const {data, info} = await sharp(bytes).greyscale().raw().toBuffer({resolveWithObject: true});
+  return describeGray(info.width, info.height, new Uint8Array(data));
+}
+
+test('extension pixel metric handles identical, blurred and blank images', async () => {
+  const cleanBytes = await sharp(artwork(13)).png().toBuffer();
+  const clean = await describe(cleanBytes);
+  const identical = await describe(await sharp(cleanBytes).png().toBuffer());
+  const blurred = await describe(await sharp(cleanBytes).blur(2.5).png().toBuffer());
+  const blank = await describe(await sharp({create: {width: 400, height: 760, channels: 3, background: {r: 128, g: 128, b: 128}}}).png().toBuffer());
+  assert.deepEqual(identical, clean);
+  assert.ok(clean.tiles.length > 0);
+  assert.notDeepEqual(blurred.tiles, clean.tiles);
+  assert.equal(blank.tiles.length, 0);
+  assert.throws(() => describeGray(400, 760, new Uint8Array(12)), /Invalid grayscale image dimensions/);
+});
+
+test('ranking consumes samples produced by the extension pixel metric', async () => {
+  const cleanSamples = [];
+  const blurredSamples = [];
+  for (const [index, seed] of [3, 19, 41].entries()) {
+    const source = artwork(seed);
+    cleanSamples.push({...await describe(await sharp(source).png().toBuffer()), page: index + 1, region: [0.1, 0.5, 0.9][index]});
+    blurredSamples.push({...await describe(await sharp(source).blur(2.5).png().toBuffer()), page: index + 1, region: [0.1, 0.5, 0.9][index]});
+  }
+  const result = compareQuality({samples: cleanSamples}, {samples: blurredSamples});
+  assert.equal(result.matchedRegions, 3, JSON.stringify(result));
+  assert.ok(Number.isFinite(result.detailDelta));
+});
