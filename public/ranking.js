@@ -40,25 +40,43 @@ function tileMatches(left, right) {
 const MAX_REGION_GAP = 0.25;
 const MIN_PAIR_TILES = 3;
 
-function matchSamples(left, right) {
-  const byRegion = (a, b) => a.region - b.region;
-  const A = [...left].sort(byRegion), B = [...right].sort(byRegion);
-  const score = A.map(a => B.map(b => {
-    if (Math.abs(a.region - b.region) > MAX_REGION_GAP) return 0;
-    const matches = tileMatches(a.tiles, b.tiles);
-    return matches.length < MIN_PAIR_TILES ? 0 : matches.reduce((sum, m) => sum + 21 - m.distance, 0);
-  }));
-  const best = Array.from({length: A.length + 1}, () => new Array(B.length + 1).fill(0));
-  for (let i = 1; i <= A.length; i++) for (let j = 1; j <= B.length; j++) {
+const MAX_SCORING_TILES = 60;
+
+function scoringTiles(tiles) {
+  if (!Array.isArray(tiles) || tiles.length <= MAX_SCORING_TILES) return tiles || [];
+  return Array.from({length: MAX_SCORING_TILES}, (_, i) => tiles[Math.floor(i * tiles.length / MAX_SCORING_TILES)]);
+}
+
+// Order-preserving best alignment of a score matrix; ties always drop the row first.
+function align(score) {
+  const rows = score.length, cols = rows ? score[0].length : 0;
+  const best = Array.from({length: rows + 1}, () => new Array(cols + 1).fill(0));
+  for (let i = 1; i <= rows; i++) for (let j = 1; j <= cols; j++) {
     best[i][j] = Math.max(best[i - 1][j], best[i][j - 1], score[i - 1][j - 1] ? best[i - 1][j - 1] + score[i - 1][j - 1] : 0);
   }
   const pairs = [];
-  for (let i = A.length, j = B.length; i > 0 && j > 0;) {
+  for (let i = rows, j = cols; i > 0 && j > 0;) {
     if (best[i][j] === best[i - 1][j]) i--;
     else if (best[i][j] === best[i][j - 1]) j--;
-    else { pairs.push({a: A[i - 1], b: B[j - 1]}); i--; j--; }
+    else { pairs.push([i - 1, j - 1]); i--; j--; }
   }
-  return pairs.reverse();
+  return pairs;
+}
+
+function matchSamples(left, right) {
+  const byRegion = (a, b) => a.region - b.region;
+  const A = [...left].sort(byRegion), B = [...right].sort(byRegion);
+  const tilesA = A.map(sample => scoringTiles(sample.tiles)), tilesB = B.map(sample => scoringTiles(sample.tiles));
+  const score = A.map((a, i) => B.map((b, j) => {
+    if (Math.abs(a.region - b.region) > MAX_REGION_GAP) return 0;
+    const matches = tileMatches(tilesA[i], tilesB[j]);
+    return matches.length < MIN_PAIR_TILES ? 0 : matches.reduce((sum, m) => sum + 21 - m.distance, 0);
+  }));
+  // Align from both sides and keep only pairs both agree on, so tied alignments
+  // cannot make the verdict depend on which release is listed first.
+  const transposed = B.map((_, j) => A.map((__, i) => score[i][j]));
+  const backward = new Set(align(transposed).map(([j, i]) => i + ':' + j));
+  return align(score).filter(([i, j]) => backward.has(i + ':' + j)).sort((x, y) => x[0] - y[0]).map(([i, j]) => ({a: A[i], b: B[j]}));
 }
 
 function compareMeasurements(left, right) {

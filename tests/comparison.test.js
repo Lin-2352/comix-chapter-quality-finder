@@ -160,3 +160,13 @@ test('a neighbouring page at the same position is not paired when its content di
  assert.equal(result.matchedRegions,4);
  assert.ok(result.evidence.every(item=>item.detailDelta<0));
 });
+
+test('swapping providers never reverses a verdict when alignments tie',()=>{
+ const mk=(arts,regions,details)=>({pageCount:5,failures:[],samples:arts.map((art,i)=>({page:i+1,width:512,height:512,region:regions[i],sourceHash:'s'+art,
+  tiles:Array.from({length:4},(_,t)=>({key:artKey(art*10+t),detail:details[i],rect:{x:0,y:t*64,width:512,height:64}}))}))});
+ const L=mk([1,7,8,5,6],[.1,.3,.4,.6,.7],[1,1,1,1,1]);
+ const R=mk([1,8,7,6,5],[.1,.3,.4,.6,.7],[1,2,.5,2,.5]);
+ const forward=compareQuality(L,R),reverse=compareQuality(R,L);
+ assert.ok(forward.status!=='left-higher-measured-detail'||reverse.status!=='left-higher-measured-detail');
+ assert.equal(forward.matchedRegions,reverse.matchedRegions);
+});
