@@ -6,7 +6,7 @@ Date: 2026-12-13 (Asia/Kolkata)
 
 | Check | Input/command | Expected | Observed | Evidence |
 |---|---|---|---|---|
-| Ranking and image fixtures | `npm test` | All synthetic policy and image cases pass | 10 tests passed, 0 failed | Terminal output during this session; test sources in `tests/` |
+| Ranking and image fixtures | `npm test` | All synthetic policy and image cases pass | 11 tests passed, 0 failed | Terminal output during this session; test sources in `tests/` |
 | Dependency audit | `npm audit` | No known dependency vulnerabilities | 0 vulnerabilities | Terminal output during this session |
 | Static site response | `npm start`, then `GET http://127.0.0.1:8787/` | Site HTML returned | HTTP 200, `text/html; charset=utf-8` | Local smoke check; server stopped afterward |
 | No server comparison API | `GET http://127.0.0.1:8787/api/compare` | No crawler endpoint | HTTP 404 | Local smoke check |
