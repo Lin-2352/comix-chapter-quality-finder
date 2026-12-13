@@ -19,5 +19,8 @@ with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
         info = ZipInfo(path.name, date_time=(2020, 1, 1, 0, 0, 0))
         info.compress_type = ZIP_DEFLATED
         info.external_attr = 0o100644 << 16
-        archive.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
+        data = path.read_bytes()
+        if path.suffix in {".js", ".json", ".html", ".css"}:
+            data = data.replace(b"\r\n", b"\n")  # same ZIP bytes whatever the checkout line endings
+        archive.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=9)
 print(f"Wrote {output.relative_to(root)} with {len(files)} extension files ({output.stat().st_size} bytes)")

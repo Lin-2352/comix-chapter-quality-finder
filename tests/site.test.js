@@ -67,7 +67,9 @@ test('Android extension bundle contains the current extension source', async () 
     const compressed = zip.subarray(dataOffset, dataOffset + compressedSize);
     const bytes = method === 0 ? compressed : inflateRawSync(compressed);
     assert.equal(bytes.length, uncompressedSize);
-    assert.deepEqual(bytes, await readFile(new URL('../extension/' + name, import.meta.url)));
+    const source = await readFile(new URL('../extension/' + name, import.meta.url));
+    // The packager stores text as LF so the ZIP is identical whatever the checkout line endings.
+    assert.deepEqual(bytes, /\.(js|json|html|css)$/.test(name) ? Buffer.from(source.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : source);
     offset += 46 + nameLength + extraLength + commentLength;
   }
   const sourceFiles = (await import('node:fs/promises')).readdir(new URL('../extension/', import.meta.url));
