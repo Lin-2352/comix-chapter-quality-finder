@@ -1,4 +1,4 @@
-const CACHE = 'comix-report-viewer-v2';
+const CACHE = 'comix-report-viewer-v3';
 const APP_FILES = ['/', '/index.html', '/style.css', '/app.js', '/ranking.js', '/manifest.webmanifest',
   '/icon.svg', '/icon-192.png', '/icon-512.png'];
 

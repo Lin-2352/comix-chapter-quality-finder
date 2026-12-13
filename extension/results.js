@@ -1,5 +1,5 @@
 import {decide} from './ranking.js';
-import {fetchImage} from './images.js';
+import {fetchImage, validateImageUrl} from './images.js';
 import {describeImage} from './quality.js';
 
 const byId = id => document.getElementById(id);
@@ -20,11 +20,24 @@ cloud.addEventListener('change', () => {
     ? 'Compare sends sampled images to Vercel for processing. Uncheck to process locally.'
     : 'Sampled images are processed on this device.';
 });
-const temporaryTabs = new Set();
-window.addEventListener('pagehide', () => {
-  lifecycle.abort();
-  for (const id of temporaryTabs) chrome.tabs.remove(id).catch(() => {});
-});
+window.addEventListener('pagehide', () => lifecycle.abort());
+
+async function withTemporaryTab(url, task) {
+  const port = chrome.runtime.connect({name: 'comparison-tab'});
+  try {
+    const tabId = await new Promise((resolve, reject) => {
+      port.onDisconnect.addListener(() => reject(new Error('Reader connection closed. Retry the comparison.')));
+      port.onMessage.addListener(reply => {
+        if (reply.error) reject(new Error(reply.error));
+        else resolve(reply.tabId);
+      });
+      port.postMessage(url);
+    });
+    return await task(tabId);
+  } finally {
+    port.disconnect();
+  }
+}
 
 async function setupPopup() {
   document.documentElement.classList.add('popup');
@@ -105,6 +118,8 @@ function collectVisible(chapter) {
       const group = row.querySelector('.mchap-row__group');
       if (!link) return null;
       const match = link.pathname.match(/\/(\d+)-chapter-/);
+      if (!match || link.origin !== location.origin ||
+          link.pathname !== location.pathname.replace(/\/$/, '') + '/' + match[1] + '-chapter-' + chapter) return null;
       const badgeValues = group ? [group, ...group.querySelectorAll('[aria-label],[title],[data-official],[data-verified]')]
         .flatMap(node => ['aria-label', 'title', 'data-official', 'data-verified'].map(name => node.getAttribute(name)).filter(Boolean)) : [];
       const official = badgeValues.some(value => /unofficial|not[-\s]?official|^(false|0|no)$/i.test(value.trim())) ? false
@@ -187,38 +202,25 @@ async function discover() {
     const actual = new URL(source?.url || '');
     onTitlePage = actual.origin === expected.origin && actual.pathname.replace(/\/$/, '') === expected.pathname.replace(/\/$/, '');
   } catch {}
-  let targetTabId = onTitlePage ? source.id : null;
-  let temporary = !onTitlePage;
+  const temporary = !onTitlePage;
   if (temporary) {
-    const tab = await chrome.tabs.create({url: context.titleUrl, active: false});
-    targetTabId = tab.id;
-    temporaryTabs.add(tab.id);
-    temporary = true;
+    return withTemporaryTab(context.titleUrl, async tabId => {
+      await waitComplete(tabId);
+      return filterAndCollect(tabId);
+    });
   }
-  try {
-    await waitComplete(targetTabId);
-    return await filterAndCollect(targetTabId);
-  } finally {
-    if (temporary) {
-      await chrome.tabs.remove(targetTabId).catch(() => {});
-      temporaryTabs.delete(targetTabId);
-    }
-  }
+  return filterAndCollect(source.id);
 }
 
 async function inspectRelease(release) {
-  const tab = await chrome.runtime.sendMessage({type: 'open-reader', url: release.url});
-  if (!tab?.tabId) throw new Error(tab?.error || 'Could not open release reader.');
-  try {
-    temporaryTabs.add(tab.tabId);
-    await waitComplete(tab.tabId);
-    const response = await chrome.tabs.sendMessage(tab.tabId, {type: 'inspect-reader'});
-    if (response?.error) throw new Error(response.error);
+  return withTemporaryTab(release.url, async tabId => {
+    await waitComplete(tabId);
+    const tab = await chrome.tabs.get(tabId);
+    if (new URL(tab.url).pathname !== new URL(release.url).pathname) throw new Error('Reader redirected to a different chapter.');
+    const response = await chrome.tabs.sendMessage(tabId, {type: 'inspect-reader'});
+    if (!response?.pages?.length) throw new Error(response?.error || 'No reader samples were available.');
     return response;
-  } finally {
-    await chrome.tabs.remove(tab.tabId).catch(() => {});
-    temporaryTabs.delete(tab.tabId);
-  }
+  });
 }
 
 async function measureSample(page) {
@@ -439,8 +441,19 @@ runButton.addEventListener('click', async () => {
       progress.value = completed + 1;
       status.textContent = `Checked ${++completed} of ${listing.releases.length} readers…`;
     });
-    const hosts = [...new Set(Object.values(targets).flatMap(item => item.pages || []).filter(page => page.url)
-      .flatMap(page => { try { const url = new URL(page.url); return url.protocol === 'https:' ? [url.host] : []; } catch { return []; } }))];
+    const hostSet = new Set();
+    for (const target of Object.values(targets)) {
+      for (const page of target.pages) {
+        if (!page.url) continue;
+        try {
+          hostSet.add(validateImageUrl(page.url).hostname);
+        } catch {
+          page.error = 'The sample URL is not a supported HTTPS image host.';
+          delete page.url;
+        }
+      }
+    }
+    const hosts = [...hostSet];
     status.textContent = hosts.length
       ? `Found ${listing.releases.length} providers and ${hosts.length} HTTPS image hosts. Review the host list and allow access to compare.`
       : `Found ${listing.releases.length} providers, but their reader samples yielded no usable HTTPS image hosts.`;

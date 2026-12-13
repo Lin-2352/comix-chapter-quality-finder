@@ -60,9 +60,14 @@ function compareMeasurements(left, right) {
   const aSamples = left?.samples || [];
   const bSamples = right?.samples || [];
   const evidence = [];
+  const seenLeft = new Set();
+  const seenRight = new Set();
   for (const {a, b} of matchSamples(aSamples, bSamples)) {
+    if (seenLeft.has(a.region) || seenRight.has(b.region)) continue;
     const matches = tileMatches(a.tiles, b.tiles);
     if (!matches.length) continue;
+    seenLeft.add(a.region);
+    seenRight.add(b.region);
     const deltas = matches.map(({a: x, b: y}) => Math.log((x.detail + 0.0001) / (y.detail + 0.0001)));
     evidence.push({region: a.region, matchedTiles: matches.length, detailDelta: median(deltas),
       leftPage: a.page, rightPage: b.page,
@@ -81,7 +86,7 @@ function compareMeasurements(left, right) {
   const delta = median(evidence.map(item => item.detailDelta));
   if (!Number.isFinite(delta)) return result;
   if (Math.abs(delta) < Math.log(1.05)) {
-    const allSamePixels = evidence.every(item => item.samePixels);
+    const allSamePixels = evidence.length === aSamples.length && evidence.length === bSamples.length && evidence.every(item => item.samePixels);
     return {...result, status: allSamePixels ? 'identical-artwork' : 'no-clear-difference', detailDelta: delta};
   }
   if (Math.abs(delta) < WIN_MARGIN) return {...result, status: 'close', detailDelta: delta};
@@ -127,7 +132,7 @@ export function decide(data, measurements = {}) {
   if (releases.some(release => typeof release.official !== 'boolean')) return {status: 'incomplete', reason: 'official-label-unknown', winner: null, overall: null, comparisons};
   const officials = releases.filter(release => release.official);
   const eligible = officials.length ? officials : releases;
-  const overall = winnerFrom(releases, comparisons);
+  const overall = data.qualityModelCalibrated === true ? winnerFrom(releases, comparisons) : null;
 
   if (officials.length === 1) return {status: 'selected-by-policy', winner: officials[0], overall, comparisons};
   if (eligible.length === 1) return {status: 'single-candidate', winner: eligible[0], overall, comparisons};

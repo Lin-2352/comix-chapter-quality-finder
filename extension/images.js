@@ -1,8 +1,13 @@
-export async function fetchImage(rawUrl, signal) {
+export function validateImageUrl(rawUrl) {
   const url = new URL(rawUrl);
   if (url.protocol !== 'https:' || url.port || url.username || url.password || !isPublicHostname(url.hostname)) {
     throw new Error('Image URL must use HTTPS on a public hostname.');
   }
+  return url;
+}
+
+export async function fetchImage(rawUrl, signal) {
+  const url = validateImageUrl(rawUrl);
   const origin = url.origin + '/*';
   if (!await chrome.permissions.contains({origins: [origin]})) {
     throw new Error('Grant access to provider image hosts from the comparison page first.');

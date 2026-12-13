@@ -6,6 +6,7 @@
       const observer = new MutationObserver(check);
       const timer = setTimeout(() => {
         observer.disconnect();
+        node.removeEventListener('load', check, true);
         reject(new Error('Reader page did not expose an HTTPS image URL.'));
       }, 3000);
       function check() {
@@ -15,8 +16,10 @@
         if (!url) return;
         clearTimeout(timer);
         observer.disconnect();
+        node.removeEventListener('load', check, true);
         resolve(url);
       }
+      node.addEventListener('load', check, true);
       observer.observe(node, {childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset']});
       check();
     });

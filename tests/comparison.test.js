@@ -105,3 +105,19 @@ test('different page splits and inserted credits preserve matched artwork',async
  assert.equal(result.comparisons[0].evidence.length,3);
  assert.equal(result.winner,null);
 });
+test('repeated regions on both sides cannot create a false tie', () => {
+ const repeated = measure(1,'same');
+ for (const sample of repeated.samples) sample.region = 0.5;
+ assert.equal(compareQuality(repeated,repeated).status,'insufficient-match');
+});
+test('unmatched samples cannot establish identical artwork', () => {
+ const first = measure(1,'same');
+ const second = measure(1,'same');
+ second.samples.push({...second.samples[0],page:4,region:0.98,sourceHash:'different'});
+ assert.notEqual(compareQuality(first,second).status,'identical-artwork');
+});
+test('uncalibrated comparisons cannot name an overall winner alongside a policy selection', () => {
+ const data = {...list([true,false]),qualityModelCalibrated:false};
+ const result = decide(data,{0:measure(1),1:measure(2)});
+ assert.equal(result.overall,null);
+});
