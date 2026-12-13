@@ -39,8 +39,10 @@ Android: download the extension bundle from the hosted viewer, extract it on the
 
 Both configurations publish only `public/`:
 
-- **Vercel Hobby**: import this repository; `vercel.json` selects the Other preset, skips build and dependency installation, and serves `public/` directly. Do not enable paid add-ons. Hobby quotas apply.
-- **Render Free**: create a Blueprint from `render.yaml`. It creates a static site from `public/`, not a compute web service. Render's static sites avoid web-service sleep behavior, but included usage limits still apply.
+- **Vercel Hobby**: open [New Project](https://vercel.com/new/import), connect GitHub if prompted, and import `Lin-2352/comix-chapter-quality-finder` from `main`. Grant Vercel access to this private repo if requested. `vercel.json` selects the Other preset, skips build and dependency installation, and serves `public/` directly. Confirm the project is on Hobby and review any optional paid features before deploying.
+- **Render Free**: open the [Render Dashboard](https://dashboard.render.com/), connect GitHub and grant Render's GitHub App access to this private repo, then choose **New > Blueprint** and select `main`. Review `render.yaml` before applying: it defines one static site publishing `public/`, no database or compute web service, and skips dependency installation. Confirm the service plan is Free before deploying.
+
+After each deployment, record its HTTPS URL, then check `/`, `/manifest.webmanifest`, `/sw.js`, `/icon-192.png`, `/icon-512.png`, and `/comix-quality-finder-extension.zip` from a second browser with the local server stopped. Import a report to confirm local-only handling. Review each provider's usage and billing pages; free plans have limits and are not an unlimited-uptime guarantee. Render static sites do not sleep like its free compute web services.
 
 No deployment has been made yet because no provider CLI/account authentication is configured in this workspace. Check each dashboard before deploying to confirm there are no paid services or add-ons.
 
