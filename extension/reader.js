@@ -9,6 +9,7 @@
         (async () => {
           while (Date.now() < deadline) {
             const image = node.querySelector('img');
+            if (image?.loading === 'lazy') image.loading = 'eager';
             if (image?.currentSrc || image?.getAttribute('src')) {
               await image.decode();
               if (!image.naturalWidth || !image.naturalHeight) throw new Error('Decoded image has no dimensions.');

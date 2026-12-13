@@ -270,12 +270,23 @@ runButton.addEventListener('click', async () => {
       try { targets[release.id] = await inspectRelease(release); }
       catch (error) { targets[release.id] = {pageCount: 0, pages: [], error: error.message}; }
     }
-    pendingComparison = {listing, targets};
     const hosts = [...new Set(Object.values(targets).flatMap(item => item.pages || []).filter(page => page.url)
-      .map(page => { try { const url = new URL(page.url); return url.protocol === 'https:' ? url.host : 'Unsupported URL: ' + url.protocol; } catch { return 'Invalid image URL'; } }))];
-    status.textContent = `Found ${listing.releases.length} providers and ${hosts.length} HTTPS image hosts. Review the host list and allow access to compare.`;
+      .flatMap(page => { try { const url = new URL(page.url); return url.protocol === 'https:' ? [url.host] : []; } catch { return []; } }))];
+    status.textContent = hosts.length
+      ? `Found ${listing.releases.length} providers and ${hosts.length} HTTPS image hosts. Review the host list and allow access to compare.`
+      : `Found ${listing.releases.length} providers, but their reader samples yielded no usable HTTPS image hosts.`;
     add(result, 'h2', `Chapter ${context.chapter}: image hosts`);
     add(result, 'p', hosts.join(' · ') || 'No usable HTTPS image hosts were found.');
+    if (!hosts.length) {
+      const failures = add(result, 'ul', '');
+      for (const release of listing.releases) {
+        const target = targets[release.id];
+        const reasons = [...new Set((target.pages || []).map(page => page.error || 'No usable HTTPS image URL.'))];
+        add(failures, 'li', release.name + ' — ' + (target.error || reasons.join(' · ') || 'No reader pages were sampled.'));
+      }
+      return;
+    }
+    pendingComparison = {listing, targets};
     if (Object.values(targets).some(item => item.error)) add(result, 'p', 'Some provider readers could not be inspected. Their failures will remain visible in the evidence report.');
     runButton.hidden = true;
     grantButton.hidden = false;
