@@ -1,19 +1,25 @@
 (() => {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-  async function findImageUrl(node, deadline) {
-    do {
-      const image = node.querySelector('img');
-      if (image) {
-        if (image.loading === 'lazy') image.loading = 'eager';
-        for (const source of [image.currentSrc, image.src]) {
-          if (source && source.startsWith('https://')) return source;
-        }
+  function findImageUrl(node) {
+    return new Promise((resolve, reject) => {
+      const observer = new MutationObserver(check);
+      const timer = setTimeout(() => {
+        observer.disconnect();
+        reject(new Error('Reader page did not expose an HTTPS image URL.'));
+      }, 3000);
+      function check() {
+        const image = node.querySelector('img');
+        if (!image) return;
+        const url = [image.currentSrc, image.src].find(value => value?.startsWith('https://'));
+        if (!url) return;
+        clearTimeout(timer);
+        observer.disconnect();
+        resolve(url);
       }
-      if (Date.now() >= deadline) break;
-      await delay(150);
-    } while (Date.now() < deadline);
-    throw new Error('Reader page did not expose an HTTPS image URL.');
+      observer.observe(node, {childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset']});
+      check();
+    });
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -26,7 +32,6 @@
       const heights = pageNodes.map(node => Math.max(node.getBoundingClientRect().height, node.scrollHeight, 1));
       const total = heights.reduce((sum, value) => sum + value, 0);
       const fractions = [0.04, 0.25, 0.5, 0.75, 0.96];
-      const deadline = Date.now() + 8000;
       const used = new Set();
       const pages = [];
       for (const region of fractions) {
@@ -37,7 +42,7 @@
         const node = pageNodes[index];
         node.scrollIntoView({block: 'center', behavior: 'instant'});
         try {
-          pages.push({page: index + 1, region, url: await findImageUrl(node, Math.min(deadline, Date.now() + 3000))});
+          pages.push({page: index + 1, region, url: await findImageUrl(node)});
         } catch (error) {
           pages.push({page: index + 1, region, error: error.message});
         }

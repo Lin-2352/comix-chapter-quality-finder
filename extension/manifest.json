@@ -1,15 +1,48 @@
 {
   "manifest_version": 3,
-  "name": "Comix chapter quality finder",
-  "version": "0.5.2",
+  "name": "Panelcheck for Comix",
+  "version": "0.6.0",
   "description": "Compare image evidence for Comix chapter releases in your browser.",
-  "permissions": ["tabs", "scripting"],
-  "host_permissions": ["https://comix.li/*"],
-  "optional_host_permissions": ["https://*/*"],
-  "action": {"default_title": "Compare this chapter on a Comix reader page"},
-  "background": {"service_worker": "background.js"},
+  "permissions": [
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://comix.li/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "action": {
+    "default_title": "Panelcheck \u2022 Compare Comix releases",
+    "default_popup": "results.html",
+    "default_icon": {
+      "16": "mark-16.png",
+      "24": "mark-24.png",
+      "32": "mark-32.png",
+      "48": "mark-48.png",
+      "128": "mark-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
-    {"matches":["https://comix.li/title/*"],"js":["chapter.js"],"run_at":"document_idle"},
-    {"matches":["https://comix.li/title/*/*-chapter-*"],"js":["reader.js"],"run_at":"document_idle"}
-  ]
+    {
+      "matches": [
+        "https://comix.li/title/*/*-chapter-*"
+      ],
+      "js": [
+        "reader.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "mark-16.png",
+    "24": "mark-24.png",
+    "32": "mark-32.png",
+    "48": "mark-48.png",
+    "128": "mark-128.png"
+  }
 }

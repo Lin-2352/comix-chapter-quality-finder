@@ -1,39 +1,4 @@
-function openComparison(titleUrl, chapter, sourceTabId) {
-  const query = new URLSearchParams({title: titleUrl, chapter, source: String(sourceTabId ?? '')});
-  return chrome.tabs.create({url: chrome.runtime.getURL('results.html?' + query), active: true});
-}
-
-chrome.action.onClicked.addListener(tab => {
-  if (!tab.url) return;
-  const url = new URL(tab.url);
-  if (url.origin !== 'https://comix.li') return;
-  const match = url.pathname.match(/^(\/title\/[a-z0-9]+-[a-z0-9-]+)\/\d+-chapter-(\d{1,5}(?:\.\d{1,3})?)\/?$/);
-  if (!match) return;
-  openComparison(url.origin + match[1], match[2], tab.id).catch(error => console.error(error));
-});
-
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message.type === 'open-comparison') {
-    let title;
-    if (typeof message.chapter !== 'string' || !/^\d{1,5}(?:\.\d{1,3})?$/.test(message.chapter)) {
-      respond({error: 'Invalid chapter number.'});
-      return false;
-    }
-    try {
-      title = new URL(message.titleUrl);
-      if (title.origin !== 'https://comix.li' || title.username || title.password ||
-          !/^\/title\/[a-z0-9]+-[a-z0-9-]+$/.test(title.pathname)) throw new Error();
-      title.search = '';
-      title.hash = '';
-    } catch {
-      respond({error: 'Only a Comix title page can be compared.'});
-      return false;
-    }
-    openComparison(title.href, message.chapter, sender.tab?.id)
-      .then(tab => respond({tabId: tab.id}))
-      .catch(error => respond({error: error.message}));
-    return true;
-  }
   if (message.type === 'open-reader') {
     let url;
     try {
@@ -48,11 +13,6 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       .then(tab => respond({tabId: tab.id}))
       .catch(error => respond({error: error.message}));
     return true;
-  }
-  if (message.type === 'close-tab') {
-    if (Number.isInteger(message.tabId)) chrome.tabs.remove(message.tabId).catch(() => {});
-    respond({ok: true});
-    return false;
   }
   if (message.type === 'fetch-image') {
     fetchImage(message.url).then(result => respond(result), error => respond({error: error.message}));

@@ -1,3 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comix chapter comparison</title><link rel="stylesheet" href="results.css"></head>
-<body><main><h1>Chapter comparison</h1><p id="context"></p><p id="status" role="status">Ready to check the filtered release list and sample reader images.</p><button id="run" type="button">Find releases and image hosts</button><button id="grant-hosts" type="button" hidden>Allow listed image hosts and compare</button><section id="result"></section></main><script type="module" src="results.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Panelcheck for Comix</title>
+  <link rel="stylesheet" href="results.css">
+</head>
+<body>
+  <header><img src="mark-48.png" width="28" height="28" alt=""><h1>Panelcheck</h1><span>COMIX</span></header>
+  <main>
+    <p id="context"></p>
+    <div class="controls">
+      <label id="chapter-field" hidden>Ch. <input id="chapter" aria-label="Chapter number" inputmode="decimal" placeholder="33" maxlength="9"></label>
+      <button id="run" type="button">Compare releases</button>
+    </div>
+    <progress id="progress" hidden></progress>
+    <p id="status" role="status">Finding your chapter…</p>
+    <button id="grant-hosts" type="button" hidden>Allow image access &amp; compare</button>
+    <section id="result"></section>
+  </main>
+<script type="module" src="results.js"></script>
+</body>
+</html>
