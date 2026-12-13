@@ -43,4 +43,11 @@ On the title page, use Chapters, All groups and the exact chapter number. On the
 
 Screenshot reference for Chapter 33: seven rows. Tapas and Official have ticks. QI Scans, Vortex Scans, MistScans, Asura Scans and Reaper Scans have no visible tick. The highlighted Tapas row corresponds to release 9904378. For Chapter 35 the screenshot shows the same providers except Reaper Scans, six rows total. These are snapshot expectations. Discover the releases again for each chapter and report any changes.
 
-Historical direct HTTP checks recorded 200 for the supplied URLs. A fresh unauthenticated request from this environment on 2026-12-13 returned Cloudflare HTTP 403 for both pages; this does not test the user's logged-in browser. Current provider IDs, official badge DOM, reader image decoding and any image-quality winner still require fresh authenticated-browser verification.
+## Live Chrome evidence, 2026-12-13
+
+Direct HTTP returned 403. The existing Chrome 158 profile initially displayed a challenge and subsequently loaded The Villain Wants to Live. Filtering the title page and reading exact chapter link paths returned these release IDs in display order.
+
+- Chapter 33 (7) — 11853801, 11825609, 11536667, 11114216, 9904378, 9817056, 6006757
+- Chapter 35 (6) — 11853803, 11825621, 11536679, 11114282, 9904435, 9817063
+
+Reader 9904378 showed 138 .rpage-page containers. The first three images with nonzero natural width measured 940 × 1848 each. This verifies browser access and sampled dimensions only. Full decoding, badge semantics, extension results and a quality winner remain unverified.
