@@ -204,6 +204,7 @@ function makeReport(releases, measurements, complete, comparisons, decision) {
   return {schema: 'comix-quality-report/v1', createdAt: new Date().toISOString(), titleUrl: context.titleUrl,
     title: context.titleUrl, chapter: context.chapter, complete, qualityModelCalibrated: false, releases, measurements,
     comparisons, decision: {status: decision.status, winnerId: decision.winner?.id || null,
+      choiceIds: (decision.choices || []).map(release => release.id),
       overallId: decision.overall?.id || null}};
 }
 
@@ -211,7 +212,14 @@ function render(releases, measurements, complete, comparisons, decision) {
   result.replaceChildren();
   add(result, 'h2', decision.winner
     ? (decision.status === 'selected-by-policy' ? 'Sole official release selected by policy' : decision.status === 'single-candidate' ? 'Only release listed' : 'Recommended eligible release')
-    : 'No clear quality winner');
+    : decision.choices ? 'Choose any of these releases' : 'No clear quality winner');
+  if (decision.choices) {
+    const list = add(result, 'ul', '');
+    for (const release of decision.choices) {
+      const link = add(add(list, 'li', ''), 'a', release.name + ' · Open chapter');
+      link.href = release.url;
+    }
+  }
   if (decision.winner) {
     const link = add(result, 'a', decision.winner.name + ' · Open chapter');
     link.href = decision.winner.url;
@@ -222,6 +230,8 @@ function render(releases, measurements, complete, comparisons, decision) {
     add(result, 'p', 'This is the only verified official release. It is selected by policy; the result is not a measured quality win.');
   } else if (decision.status === 'single-candidate') {
     add(result, 'p', 'Only one release was listed. It is shown as the only available option, not as a measured quality winner.');
+  } else if (decision.choices) {
+    add(result, 'p', 'No meaningful detail difference was detected in the matched samples from these eligible releases.');
   } else if (decision.winner) {
     add(result, 'p', 'The eligible releases have enough matched image evidence for this measured recommendation.');
   } else {

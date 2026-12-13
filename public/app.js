@@ -34,11 +34,14 @@ picker.addEventListener('change', async () => {
     add(result, 'h2', 'Chapter ' + report.chapter);
     add(result, 'p', report.title || report.titleUrl || 'Comix title');
     add(result, 'p', 'Report created ' + (report.createdAt || 'at an unknown time') + ' · ' + report.releases.length + ' releases');
-    add(result, 'h3', decision.winner ? (decision.status === 'selected-by-policy' ? 'Official release selected by policy' : decision.status === 'single-candidate' ? 'Only release listed' : 'Best measured eligible release') : 'No clear quality winner');
+    add(result, 'h3', decision.choices ? 'Choose any of these releases' :
+      decision.winner ? (decision.status === 'selected-by-policy' ? 'Official release selected by policy' : decision.status === 'single-candidate' ? 'Only release listed' : 'Best measured eligible release') : 'No clear quality winner');
     add(result, 'p', decision.status === 'selected-by-policy'
       ? 'A sole official release is selected by the project rule; this is not a measured quality win.'
       : decision.status === 'single-candidate'
         ? 'Only one release was listed. It is shown as the only available option, not as a measured quality winner.'
+      : decision.choices
+        ? decision.choices.map(release => release.name).join(', ') + ' showed no meaningful detail difference in the matched samples.'
       : decision.reason === 'official-label-unknown'
         ? 'At least one provider badge could not be identified, so eligibility is uncertain and no winner is shown.'
       : decision.reason === 'release-list-incomplete'

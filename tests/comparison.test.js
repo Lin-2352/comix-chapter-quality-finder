@@ -29,10 +29,10 @@ test('incomplete data, unknown badges, close results and exact pixel ties',()=>{
  const onlyUnofficial=decide(list([false]),{});
  assert.equal(onlyUnofficial.status,'single-candidate');assert.equal(onlyUnofficial.winner.id,'0');
  assert.equal(decide(list([true,true]),{0:measure(1),1:measure(1.01)}).winner,null);
- assert.equal(decide(list([true,true]),{0:measure(1,'same'),1:measure(1,'same')}).winner.id,'0');
+ assert.equal(decide(list([true,true]),{0:measure(1,'same'),1:measure(1,'same')}).status,'similar-sampled-quality');
  assert.equal(decide(list([true,false]),{}).winner.id,'0');
 });
-test('duplicate region samples cannot inflate matched coverage and exact ties sort IDs consistently',()=>{
+test('duplicate region samples cannot inflate matched coverage and exact ties retain both choices',()=>{
  const template=measure(1).samples[0];
  const duplicated={samples:[0,1,2].map(()=>({...template,region:.5}))};
  const oneRegion={samples:[{...measure(2).samples[0],region:.5}]};
@@ -42,7 +42,7 @@ test('duplicate region samples cannot inflate matched coverage and exact ties so
  const measurements={'2':measure(1,'same'),'10':measure(1,'same')};
  for(const ordered of [releases,releases.toReversed()]){
   const result=decide({complete:true,qualityModelCalibrated:true,releases:ordered},measurements);
-  assert.equal(result.winner.id,'10');
+  assert.deepEqual(result.choices.map(release=>release.id).sort(),['10','2']);
  }
 });
 test('a failed sampled page blocks pairwise quality conclusions',()=>{

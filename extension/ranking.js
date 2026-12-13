@@ -131,6 +131,15 @@ export function decide(data, measurements = {}) {
 
   if (officials.length === 1) return {status: 'selected-by-policy', winner: officials[0], overall, comparisons};
   if (eligible.length === 1) return {status: 'single-candidate', winner: eligible[0], overall, comparisons};
+  const eligibleIds = new Set(eligible.map(release => release.id));
+  const eligiblePairs = comparisons.filter(pair => eligibleIds.has(pair.left) && eligibleIds.has(pair.right));
+  const comparableTie = eligiblePairs.every(pair => pair.status === 'identical-artwork' ||
+    (pair.status === 'no-clear-difference' &&
+      pair.evidence.every(region => Math.abs(region.detailDelta) < Math.log(1.05)) &&
+      pair.evidence.filter(region => region.matchedCrops.filter(crop => crop.distance <= 5).length >= 4).length >= MIN_REGIONS));
+  if (comparableTie) {
+    return {status: 'similar-sampled-quality', choices: eligible, winner: null, overall: null, comparisons};
+  }
   if (data.qualityModelCalibrated !== true) {
     return {status: 'uncalibrated', reason: 'quality-model-uncalibrated', winner: null, overall: null, comparisons};
   }
