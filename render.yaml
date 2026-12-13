@@ -7,3 +7,7 @@ services:
     envVars:
       - key: SKIP_INSTALL_DEPS
         value: "true"
+    headers:
+      - path: /manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json

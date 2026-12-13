@@ -31,7 +31,9 @@ for (const input of origins) {
       url.href + ' content type');
     const actual = Buffer.from(await response.arrayBuffer());
     const expected = await readFile(new URL('../public/' + file, import.meta.url));
-    assert.ok(actual.equals(expected), url.href + ' differs from public/' + file);
+    // Git on Windows may check text files out with CRLF; the deployed copy is the LF blob.
+    const text = /\.(png|zip)$/.test(file) ? null : s => Buffer.from(s.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
+    assert.ok(text ? text(actual).equals(text(expected)) : actual.equals(expected), url.href + ' differs from public/' + file);
     console.log('Verified', url.href, actual.length, 'bytes');
   }
 }
