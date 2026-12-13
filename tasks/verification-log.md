@@ -50,3 +50,7 @@ Date: 2026-12-13 (Asia/Kolkata)
 ### Desktop extension smoke on Chapter 33
 
 Installed the unpacked extension in the user's regular Chrome 158 profile. The live title search showed eight releases, including the new KaynScan release 12011794. The Compare releases button opened the extension results page for Chapter 33. Find releases and image hosts started and reported KaynScan as release 1 of 8. At the last observation host discovery was still on KaynScan, so permission approval, completed measurement, export and a quality winner were not verified. The live Tapas reader showed 138 page containers and three initially loaded 940 x 1848 images. All 24 local tests passed.
+
+### Live Chapter 33 comparison after separating URL discovery from decode
+
+Chrome 158 with the unpacked extension at 778bac8. Opened comparison from the Tapas reader, found a complete list of eight providers and 39 HTTPS hosts, then passed the host permission step. The UI advanced through all eight measurement stages and displayed a JSON download link. The result was No clear quality winner because live thresholds are uncalibrated. This observed the report link only; downloaded report contents and per-provider measurement success were not verified in this run.
