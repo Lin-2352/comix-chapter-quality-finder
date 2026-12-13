@@ -11,7 +11,7 @@ test('static mobile site states its local-only report handling and Android limit
   const app = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(html, /Choose a JSON report/);
   assert.match(html, /not uploaded/);
-  assert.match(html, /Vivaldi’s Android extension workflow is not device-tested yet/);
+  assert.match(html, /Vivaldi on Android 13/);
   assert.match(html, /comix-quality-finder-extension\.zip/);
   assert.match(app, /qualityModelCalibrated: false/);
 });

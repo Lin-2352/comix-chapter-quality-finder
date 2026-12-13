@@ -20,7 +20,7 @@ export default async function sample(req, res) {
       return res.status(415).end();
     }
     if (req.aborted || res.destroyed) return;
-    const {data, info} = await image.rotate().resize(512, 2400, {
+    const {data, info} = await image.rotate().resize(512, 16000, {
       fit: 'inside', withoutEnlargement: true
     }).removeAlpha().greyscale().raw().toBuffer({resolveWithObject: true});
     if (req.aborted || res.destroyed) return;

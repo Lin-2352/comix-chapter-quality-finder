@@ -58,3 +58,10 @@ Chrome 158 with the unpacked extension at 778bac8. Opened comparison from the Ta
 ### Manual visual review of the two eligible Chapter 33 releases
 
 Used Chrome 158 with the same 940 × 1100 viewport for Tapas (9904378) and Official (9817056). Scrolled to matching reader containers 4, 30 and 67, confirmed the corresponding images had nonzero natural width, and captured PNG screenshots. Inspected the side-by-side reader views of the BLAST and SCRIBBLE scene, the cathedral facade, and the PEEVED conversation. The artwork aligned in all three. No meaningful difference in line sharpness, text readability, visible compression, or color was apparent at this viewing scale. This visual comparison covers the two eligible official releases and three sampled sections. The live report also contained five successful samples per provider and 105 matched strips for this pair. The resulting recommendation is to choose either Tapas or Official for Chapter 33.
+
+## 2026-12-14 Panelcheck 0.8.0
+
+- Android 13 Vivaldi 0.7.1 popup completed Chapter 33 with eight providers, missing image URLs and no quality winner. The original tab count returned after inspection.
+- An initial 0.8.0 build reached 39 hosts across eight providers in roughly 12 seconds on Android after fixing embedded viewport scrolling. Three tabs remained open throughout. This was discovery with five probes per release. No end-to-end speed claim for the subsequent first and last ten sampler.
+- Desktop 0.7.1 diagnostic runs on Chapters 35 and 74 returned no clear winner. Neither establishes calibrated image quality.
+- Local suite passed 32 tests including median symmetry, iframe cleanup, overlapping edge windows and long-page partitioning.

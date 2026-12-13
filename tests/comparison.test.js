@@ -121,3 +121,14 @@ test('uncalibrated comparisons cannot name an overall winner alongside a policy 
  const result = decide(data,{0:measure(1),1:measure(2)});
  assert.equal(result.overall,null);
 });
+test('even-sized comparisons are symmetric when providers swap sides', () => {
+ const a=measure(1), b=measure(1);
+ for(const sample of a.samples) {
+   sample.tiles.pop();
+   sample.tiles.forEach((tile,i)=>tile.detail=i<2 ? 0.5 : 2);
+ }
+ for(const sample of b.samples) sample.tiles.pop();
+ const forward=compareQuality(a,b), reverse=compareQuality(b,a);
+ assert.equal(forward.status,'no-clear-difference');
+ assert.ok(Math.abs(forward.detailDelta + reverse.detailDelta)<1e-10);
+});

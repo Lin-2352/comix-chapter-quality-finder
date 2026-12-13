@@ -1,3 +1,4 @@
+import {splitLongPage} from './sampling.js';
 import {decide} from './ranking.js';
 import {fetchImage, validateImageUrl} from './images.js';
 import {describeImage} from './quality.js';
@@ -8,10 +9,8 @@ const result = byId('result');
 const runButton = byId('run');
 const progress = byId('progress');
 const grantButton = byId('grant-hosts');
-const params = new URLSearchParams(location.search);
-const context = {titleUrl: params.get('title'), chapter: params.get('chapter'), sourceTabId: Number(params.get('source'))};
+const context = {};
 let pendingComparison = null;
-const popup = !params.has('title');
 const chapterInput = byId('chapter');
 const cloud = byId('cloud');
 const lifecycle = new AbortController();
@@ -22,19 +21,20 @@ cloud.addEventListener('change', () => {
 });
 window.addEventListener('pagehide', () => lifecycle.abort());
 
-async function withTemporaryTab(url, task) {
-  const port = chrome.runtime.connect({name: 'comparison-tab'});
+async function withFrame(url, task) {
+  const id = 'panelcheck-' + crypto.randomUUID();
+  const port = chrome.tabs.connect(context.sourceTabId, {name: 'panelcheck-frame', frameId: 0});
+  let timer;
   try {
-    const tabId = await new Promise((resolve, reject) => {
-      port.onDisconnect.addListener(() => reject(new Error('Reader connection closed. Retry the comparison.')));
-      port.onMessage.addListener(reply => {
-        if (reply.error) reject(new Error(reply.error));
-        else resolve(reply.tabId);
-      });
-      port.postMessage(url);
+    const response = await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('Embedded reader timed out.')), 32000);
+      port.onDisconnect.addListener(() => reject(new Error('Comix page disconnected. Retry the comparison.')));
+      port.onMessage.addListener(reply => reply.error ? reject(new Error(reply.error)) : resolve(reply));
+      port.postMessage({url, id});
     });
-    return await task(tabId);
+    return task ? await task(context.sourceTabId, id) : response;
   } finally {
+    clearTimeout(timer);
     port.disconnect();
   }
 }
@@ -73,9 +73,7 @@ async function setupPopup() {
   runButton.disabled = false;
 }
 
-if (popup) setupPopup().catch(error => { status.textContent = error.message; });
-else byId('context').textContent = 'Chapter ' + context.chapter + ' · ' + context.titleUrl;
-
+setupPopup().catch(error => { status.textContent = error.message; });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const add = (parent, tag, content) => {
   const node = document.createElement(tag);
@@ -97,17 +95,10 @@ async function runQueue(items, limit, task) {
   await Promise.all(Array.from({length: Math.min(limit, items.length)}, worker));
 }
 
-async function waitComplete(tabId, timeoutMs = 15000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const tab = await chrome.tabs.get(tabId);
-    if (tab.status === 'complete' && tab.url?.startsWith('https://comix.li/title/')) return;
-    await pause(150);
-  }
-  throw new Error('Comix page load timed out.');
-}
-
-function collectVisible(chapter) {
+function collectVisible(chapter, frameId) {
+  const document = frameId ? window.document.getElementById(frameId)?.contentDocument : window.document;
+  if (!document) return {error: 'The title frame closed.'};
+  const location = document.location;
   const allGroupsSelected = [...document.querySelectorAll('button,[role="button"],[role="combobox"]')]
     .some(node => node.getClientRects().length && node.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === 'all groups');
   if (!allGroupsSelected) return {error: 'Set the chapter provider filter to All groups, then retry.'};
@@ -135,8 +126,10 @@ function collectVisible(chapter) {
     signature: rows.map(row => row.id).join(',')};
 }
 
-async function filterAndCollect(tabId) {
-  const filterError = await execute(tabId, async chapter => {
+async function filterAndCollect(tabId, frameId = null) {
+  const filterError = await execute(tabId, async (chapter, frameId) => {
+    const document = frameId ? window.document.getElementById(frameId)?.contentDocument : window.document;
+    if (!document) return {error: 'The title frame closed.'};
     const selector = 'input[placeholder^="Search chapter"],input[aria-label="Search chapter"]';
     if (!document.querySelector(selector)) {
       await new Promise(resolve => {
@@ -172,18 +165,18 @@ async function filterAndCollect(tabId) {
       if (rows.length && rows.every(row => row.textContent.trim() === 'Ch.' + chapter)) return;
       await new Promise(resolve => setTimeout(resolve, 150));
     }
-  }, [context.chapter]);
+  }, [context.chapter, frameId]);
   if (filterError?.error) throw new Error(filterError.error);
-  const first = await execute(tabId, collectVisible, [context.chapter]);
+  const first = await execute(tabId, collectVisible, [context.chapter, frameId]);
   if (first?.error) throw new Error(first.error);
   const releases = new Map(first?.rows?.map(release => [release.id, release]) || []);
   let page = first;
   let complete = false;
   for (let index = 0; index < 50 && page?.nextEnabled; index++) {
     const previousSignature = page.signature;
-    await execute(tabId, () => document.querySelector('.mchap-foot button[aria-label="Next page"]')?.click());
+    await execute(tabId, id => (id ? document.getElementById(id).contentDocument : document).querySelector('.mchap-foot button[aria-label="Next page"]')?.click(), [frameId]);
     await pause(900);
-    page = await execute(tabId, collectVisible, [context.chapter]);
+    page = await execute(tabId, collectVisible, [context.chapter, frameId]);
     if (page?.error) throw new Error(page.error);
     if (!page || page.signature === previousSignature) break;
     for (const release of page?.rows || []) releases.set(release.id, release);
@@ -204,23 +197,15 @@ async function discover() {
   } catch {}
   const temporary = !onTitlePage;
   if (temporary) {
-    return withTemporaryTab(context.titleUrl, async tabId => {
-      await waitComplete(tabId);
-      return filterAndCollect(tabId);
-    });
+    return withFrame(context.titleUrl, filterAndCollect);
   }
   return filterAndCollect(source.id);
 }
 
 async function inspectRelease(release) {
-  return withTemporaryTab(release.url, async tabId => {
-    await waitComplete(tabId);
-    const tab = await chrome.tabs.get(tabId);
-    if (new URL(tab.url).pathname !== new URL(release.url).pathname) throw new Error('Reader redirected to a different chapter.');
-    const response = await chrome.tabs.sendMessage(tabId, {type: 'inspect-reader'});
-    if (!response?.pages?.length) throw new Error(response?.error || 'No reader samples were available.');
-    return response;
-  });
+  const response = await withFrame(release.url);
+  if (!response?.pages?.length) throw new Error('No reader samples were available.');
+  return response;
 }
 
 async function measureSample(page) {
@@ -251,6 +236,10 @@ async function measureSample(page) {
 async function measureAll(listing, targets) {
   const measurements = {};
   const jobs = [];
+  const references = Object.values(targets).filter(t => t.pageCount > 1 && t.pages.length)
+    .sort((a, b) => b.pageCount - a.pageCount);
+  const reference = references[0]?.pages;
+  const cache = new Map();
   for (const {id} of listing.releases) {
     const target = targets[id];
     const record = {pageCount: target.pageCount, samples: [], failures: [], error: target.error};
@@ -268,9 +257,11 @@ async function measureAll(listing, targets) {
   progress.max = jobs.length || 1;
   progress.value = 0;
   status.textContent = `Measuring 0 of ${jobs.length} images…`;
-  await runQueue(jobs, 5, async ({record, page}) => {
+  await runQueue(jobs, 7, async ({record, page}) => {
     try {
-      record.samples.push(await measureSample(page));
+      if (!cache.has(page.url)) cache.set(page.url, measureSample(page));
+      const sample = {...await cache.get(page.url), page: page.page, region: page.region};
+      record.samples.push(...(record.pageCount === 1 && reference ? splitLongPage(sample, reference) : [sample]));
     } catch (error) {
       record.failures.push({page: page.page, reason: error.message});
     }
@@ -391,7 +382,7 @@ function render(releases, measurements, complete, comparisons, decision) {
   for (const release of releases) {
     const data = measurements[release.id];
     const row = add(details, 'div', release.name + (release.official ? ' · Official' : release.official === false ? ' · Unofficial' : ' · Badge unknown') +
-      (data ? ` · ${data.samples.length} of ${data.pageCount} pages sampled` : ' · Not measured'));
+      (data ? ` · ${new Set(data.samples.map(sample => sample.page)).size} of ${data.pageCount} pages sampled` : ' · Not measured'));
     row.className = 'provider';
     for (const failure of data?.failures || []) add(row, 'p', `Page ${failure.page}: ${failure.reason}`);
     if (data?.error) add(row, 'p', data.error);
@@ -409,7 +400,7 @@ function render(releases, measurements, complete, comparisons, decision) {
 
 runButton.addEventListener('click', async () => {
   runButton.disabled = true;
-  if (popup) {
+  {
     context.chapter = chapterInput.value.trim();
     if (!/^\d{1,5}(?:\.\d{1,3})?$/.test(context.chapter)) {
       status.textContent = 'Enter a chapter number, for example 33 or 33.5.';
@@ -428,6 +419,7 @@ runButton.addEventListener('click', async () => {
     progress.hidden = false;
     progress.removeAttribute('value');
     status.textContent = 'Filtering the exact chapter and collecting provider pages…';
+    await chrome.scripting.executeScript({target: {tabId: context.sourceTabId}, files: ['reader.js']});
     const listing = await discover();
     if (!listing.releases.length) throw new Error('No matching provider rows were found. Confirm the chapter list is visible on the title page.');
     const targets = {};
@@ -435,7 +427,7 @@ runButton.addEventListener('click', async () => {
     progress.max = listing.releases.length;
     progress.value = 0;
     status.textContent = `Checking ${listing.releases.length} readers…`;
-    await runQueue(listing.releases, 3, async release => {
+    await runQueue(listing.releases, 4, async release => {
       try { targets[release.id] = await inspectRelease(release); }
       catch (error) { targets[release.id] = {pageCount: 0, pages: [], error: error.message}; }
       progress.value = completed + 1;

@@ -4,7 +4,7 @@ export async function describeImage(dataUrl, page, region) {
   const image = new Image();
   image.src = dataUrl;
   await image.decode();
-  const scale = Math.min(1, 512 / image.naturalWidth, 2400 / image.naturalHeight);
+  const scale = Math.min(1, 512 / image.naturalWidth, 16000 / image.naturalHeight);
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
   const height = Math.max(1, Math.round(image.naturalHeight * scale));
   const canvas = document.createElement('canvas');

@@ -62,3 +62,15 @@ test('extension pixel metric does not reward common compression or upscale artif
     assert.notEqual(comparison.status, 'right-higher-measured-detail', JSON.stringify(comparison));
   }
 });
+
+test('one long file supplies disjoint strips for ten shorter pages', async () => {
+  const {splitLongPage} = await import('../extension/sampling.js');
+  const pages = Array.from({length:10}, (_,i)=>({start:i/10,end:(i+1)/10,region:(i+0.5)/10}));
+  const sample = {page:1,width:512,height:10000,tiles:Array.from({length:620},(_,i)=>({rect:{y:i*16,height:64}}))};
+  const windows = splitLongPage(sample,pages);
+  assert.equal(windows.length,10);
+  const tiles = windows.flatMap(w=>w.tiles);
+  assert.equal(new Set(tiles).size,tiles.length);
+  assert.ok(windows.every(w=>w.tiles.every(t=>t.rect.y>=w.top && t.rect.y+64<=w.bottom)));
+  assert.equal(splitLongPage({...sample,height:600},pages).length,1);
+});

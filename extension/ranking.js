@@ -4,7 +4,9 @@ const WIN_MARGIN = Math.log(1.12);
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+  if (!sorted.length) return 0;
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 function hamming(left, right) {
@@ -15,23 +17,20 @@ function hamming(left, right) {
 }
 
 function tileMatches(left, right) {
-  const matches = [];
-  const used = new Set();
-  for (const a of left || []) {
-    let best = null;
-    for (let index = 0; index < (right || []).length; index++) {
-      if (used.has(index)) continue;
-      const b = right[index];
+  // Require reciprocal nearest neighbours so neither release gets first choice.
+  const forward = [], backward = [];
+  for (const [i, a] of (left || []).entries()) {
+    for (const [j, b] of (right || []).entries()) {
       const distance = hamming(a.key, b.key);
-      if (!best || distance < best.distance) best = {b, index, distance};
-    }
-    // Allow tone/blur changes, while blank and weak tiles are already removed by
-    // describePage. The region and one-to-one assignment constrain pairing.
-    if (best && best.distance <= 20) {
-      used.add(best.index);
-      matches.push({a, b: best.b, distance: best.distance});
+      if (distance > 20) continue;
+      if (!forward[i] || distance < forward[i].distance) forward[i] = {j, distance};
+      if (!backward[j] || distance < backward[j].distance) backward[j] = {i, distance};
     }
   }
+  const matches = [];
+  forward.forEach(({j, distance}, i) => {
+    if (backward[j].i === i) matches.push({a: left[i], b: right[j], distance});
+  });
   return matches;
 }
 
