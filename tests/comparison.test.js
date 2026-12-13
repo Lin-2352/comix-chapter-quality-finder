@@ -132,3 +132,31 @@ test('even-sized comparisons are symmetric when providers swap sides', () => {
  assert.equal(forward.status,'no-clear-difference');
  assert.ok(Math.abs(forward.detailDelta + reverse.detailDelta)<1e-10);
 });
+
+function artKey(id){return Array.from({length:32},(_,n)=>(Math.imul(id*977+n*131+7,2654435761)>>>24)%50-25);}
+function release(arts,regions,detail,pageCount){
+ return {pageCount,failures:[],samples:arts.map((art,i)=>({page:i+1,width:512,height:512,region:regions[i],sourceHash:'h'+art+'-'+detail,
+  tiles:Array.from({length:4},(_,t)=>({key:artKey(art*10+t),detail,rect:{x:0,y:t*64,width:512,height:64}}))}))};
+}
+test('artwork is paired by content when inserted credits shift positions',()=>{
+ const arts=[1,2,3,4,5];
+ const left=release(arts,[.1,.3,.5,.7,.9],1,5);
+ const right=release([99,...arts],[.05,.2,.4,.6,.78,.95],2,6);
+ const result=compareQuality(left,right);
+ assert.equal(result.matchedRegions,5);
+ assert.equal(result.status,'right-higher-measured-detail');
+ assert.equal(compareQuality(right,left).status,'left-higher-measured-detail');
+});
+test('unrelated artwork at identical positions produces no evidence',()=>{
+ const left=release([1,2,3,4,5],[.1,.3,.5,.7,.9],1,5);
+ const right=release([11,12,13,14,15],[.1,.3,.5,.7,.9],3,5);
+ const result=compareQuality(left,right);
+ assert.equal(result.matchedRegions,0);assert.equal(result.status,'insufficient-match');
+});
+test('a neighbouring page at the same position is not paired when its content differs',()=>{
+ const left=release([1,2,3,4,5],[.1,.3,.5,.7,.9],1,5);
+ const right=release([2,3,4,5,6],[.1,.3,.5,.7,.9],3,5);
+ const result=compareQuality(left,right);
+ assert.equal(result.matchedRegions,4);
+ assert.ok(result.evidence.every(item=>item.detailDelta<0));
+});

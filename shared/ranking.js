@@ -34,25 +34,31 @@ function tileMatches(left, right) {
   return matches;
 }
 
+// Pair pages by artwork agreement, never by position alone. Region distance is only a
+// sanity bound; reading order is kept by a monotone (order-preserving) alignment so
+// inserted credits or unequal page counts cannot shift every later pairing.
+const MAX_REGION_GAP = 0.25;
+const MIN_PAIR_TILES = 3;
+
 function matchSamples(left, right) {
-  const candidates = [];
-  for (let aIndex = 0; aIndex < left.length; aIndex++) {
-    for (let bIndex = 0; bIndex < right.length; bIndex++) {
-      const distance = Math.abs(left[aIndex].region - right[bIndex].region);
-      if (distance <= 0.025) candidates.push({aIndex, bIndex, distance});
-    }
+  const byRegion = (a, b) => a.region - b.region;
+  const A = [...left].sort(byRegion), B = [...right].sort(byRegion);
+  const score = A.map(a => B.map(b => {
+    if (Math.abs(a.region - b.region) > MAX_REGION_GAP) return 0;
+    const matches = tileMatches(a.tiles, b.tiles);
+    return matches.length < MIN_PAIR_TILES ? 0 : matches.reduce((sum, m) => sum + 21 - m.distance, 0);
+  }));
+  const best = Array.from({length: A.length + 1}, () => new Array(B.length + 1).fill(0));
+  for (let i = 1; i <= A.length; i++) for (let j = 1; j <= B.length; j++) {
+    best[i][j] = Math.max(best[i - 1][j], best[i][j - 1], score[i - 1][j - 1] ? best[i - 1][j - 1] + score[i - 1][j - 1] : 0);
   }
-  candidates.sort((a, b) => a.distance - b.distance || a.aIndex - b.aIndex || a.bIndex - b.bIndex);
-  const usedLeft = new Set();
-  const usedRight = new Set();
   const pairs = [];
-  for (const pair of candidates) {
-    if (usedLeft.has(pair.aIndex) || usedRight.has(pair.bIndex)) continue;
-    usedLeft.add(pair.aIndex);
-    usedRight.add(pair.bIndex);
-    pairs.push({a: left[pair.aIndex], b: right[pair.bIndex]});
+  for (let i = A.length, j = B.length; i > 0 && j > 0;) {
+    if (best[i][j] === best[i - 1][j]) i--;
+    else if (best[i][j] === best[i][j - 1]) j--;
+    else { pairs.push({a: A[i - 1], b: B[j - 1]}); i--; j--; }
   }
-  return pairs;
+  return pairs.reverse();
 }
 
 function compareMeasurements(left, right) {
