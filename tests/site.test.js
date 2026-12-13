@@ -76,6 +76,8 @@ test('extension requests image access only after discovery and uses exact HTTPS 
   assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
   assert.match(results, /grantButton\.addEventListener\('click'/);
   assert.match(results, /chrome\.permissions\.request\(\{origins\}\)/);
+  assert.match(results, /const official = badgeValues/);
+  assert.match(results, /\? false[\s\S]*\? true : null/);
   assert.match(background, /credentials: 'omit'/);
   assert.match(background, /isPublicHostname/);
   assert.match(background, /url\.port/);

@@ -48,8 +48,12 @@ function collectVisible(chapter) {
       const group = row.querySelector('.mchap-row__group');
       if (!link) return null;
       const match = link.pathname.match(/\/(\d+)-chapter-/);
+      const badgeValues = group ? [group, ...group.querySelectorAll('[aria-label],[title],[data-official],[data-verified]')]
+        .flatMap(node => ['aria-label', 'title', 'data-official', 'data-verified'].map(name => node.getAttribute(name)).filter(Boolean)) : [];
+      const official = badgeValues.some(value => /unofficial|not[-\s]?official|^(false|0|no)$/i.test(value.trim())) ? false
+        : badgeValues.some(value => /official|verified/i.test(value)) ? true : null;
       return {id: match?.[1] || '', url: link.href, name: group?.textContent.trim() || 'Unknown group',
-        official: group ? !!group.querySelector('[aria-label="Official"]') : null};
+        official};
     }).filter(Boolean);
   const footer = document.querySelector('.mchap-foot__hint')?.textContent.trim() || '';
   const next = document.querySelector('.mchap-foot button[aria-label="Next page"]');
@@ -77,8 +81,12 @@ async function filterAndCollect(tabId) {
         const group = row.querySelector('.mchap-row__group');
         if (!link) return null;
         const match = link.pathname.match(/\/(\d+)-chapter-/);
+        const badgeValues = group ? [group, ...group.querySelectorAll('[aria-label],[title],[data-official],[data-verified]')]
+          .flatMap(node => ['aria-label', 'title', 'data-official', 'data-verified'].map(name => node.getAttribute(name)).filter(Boolean)) : [];
+        const official = badgeValues.some(value => /unofficial|not[-\s]?official|^(false|0|no)$/i.test(value.trim())) ? false
+          : badgeValues.some(value => /official|verified/i.test(value)) ? true : null;
         return {id: match?.[1] || '', url: link.href, name: group?.textContent.trim() || 'Unknown group',
-          official: group ? !!group.querySelector('[aria-label="Official"]') : null};
+          official};
       }).filter(Boolean);
     const footer = document.querySelector('.mchap-foot__hint')?.textContent.trim() || '';
     const next = document.querySelector('.mchap-foot button[aria-label="Next page"]');
