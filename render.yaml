@@ -4,3 +4,6 @@ services:
     name: comix-quality-finder
     buildCommand: "true"
     staticPublishPath: ./public
+    envVars:
+      - key: SKIP_INSTALL_DEPS
+        value: "true"

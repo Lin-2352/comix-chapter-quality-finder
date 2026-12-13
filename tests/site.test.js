@@ -23,6 +23,7 @@ test('Vercel and Render configurations publish the same static directory', async
   assert.match(render, /type:\s*web/);
   assert.match(render, /runtime:\s*static/);
   assert.match(render, /staticPublishPath:\s*\.\/public/);
+  assert.match(render, /key:\s*SKIP_INSTALL_DEPS[\s\S]*value:\s*"true"/);
 });
 
 test('Android installable site caches only static report-viewer assets', async () => {
