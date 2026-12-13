@@ -5,7 +5,7 @@ This project has two pieces:
 - A Chromium extension that reads the filtered Comix chapter rows, opens each release in a background tab, and samples image evidence in the browser.
 - A static mobile-friendly site that opens a JSON comparison report exported by the extension. Report parsing happens on the device; it is not uploaded.
 
-The report viewer is an installable PWA with offline access to its static UI. Offline install/report review does not provide fresh Comix lookup.
+The report viewer is an installable PWA with offline access to its static UI. Offline install/report review does not provide fresh Comix lookup. For live Android lookup, use the Chromium extension in Vivaldi for Android; the mobile browser and extension path still needs device verification.
 
 Comix requests and image decoding stay in the browser. The project does not send Comix cookies or credentials to a hosted service and does not bypass Cloudflare checks. If provider image requests are blocked or the provider list cannot be verified as complete, it reports an incomplete comparison instead of claiming a best-quality winner.
 
@@ -13,7 +13,7 @@ The image metrics have synthetic coverage but are not yet calibrated against man
 
 ## Run locally
 
-Requires Node.js 22 or later.
+Requires Node.js 22 or later. Python 3 is needed only to regenerate the Android extension ZIP.
 
 ```powershell
 npm ci
@@ -28,10 +28,12 @@ Open `http://localhost:8787` to import a report. The website serves files from `
 2. Enable Developer mode and choose **Load unpacked**.
 3. Select the `extension/` directory.
 4. On a Comix title page, filter the chapter list to one chapter and choose **Compare releases**. From a reader page, choose **Compare this chapter**.
-5. In the comparison tab choose **Start image comparison**. The extension asks for optional image host access on `*.site`; it sends no cookies with image requests. Declining still permits provider discovery, but image measurements may be unavailable.
+5. In the comparison tab choose **Find releases and image hosts**, review the discovered HTTPS hostnames, then tap **Allow listed image hosts and compare**. The extension asks for optional access only to those exact origins and sends no cookies with image requests. Declining still permits provider discovery, but image measurements may be unavailable.
 6. Download the JSON evidence report. Import it on the static site, including on a phone.
 
-The desktop extension workflow and standalone Android extraction still require live browser and device verification. A report import on a phone is not a live Android comparison.
+Android: download the extension bundle from the hosted viewer, extract it on the device, open Vivaldi's Extensions manager, enable Developer mode and choose **Load unpacked**. Open the extracted extension folder. Vivaldi documents Android extension support and manual unpacked loading, but notes that compatibility varies. The comparison UI is responsive; the workflow still requires verification on a connected device. Chrome for Android is not supported. See [Vivaldi's Android extension instructions](https://help.vivaldi.com/android/android-tools/extensions-on-android/).
+
+After changing extension files, regenerate the static download with `npm run package:extension` and commit `public/comix-quality-finder-extension.zip` along with the source.
 
 ## Deploy the same static site to both free targets
 

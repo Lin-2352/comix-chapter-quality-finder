@@ -2,7 +2,7 @@
 
 Target: deliver a Chromium extension and a mobile-friendly website hosted on both Vercel Hobby and Render Free. A reader chooses a title, language and chapter, gets one recommended release only when evidence supports it, and can open that release directly. Both clients use the same comparator and selection policy. Hosting is static: all Comix access and image inspection must run in the user's browser. The hosted service must never receive Comix cookies or credentials.
 
-Current implementation status: the desktop browser extension has a lookup/sample/export workflow implemented but not yet exercised against the live site. The mobile-friendly static site imports and reviews reports. The image metrics are synthetic-tested, not calibrated against manually matched live pages; multi-release quality recommendations are intentionally disabled until that validation passes. Standalone fresh lookup on Android is still pending and is not equivalent to importing a desktop report.
+Current implementation status: the browser extension has a lookup/sample/export workflow, exact-origin image permission flow, mobile layout and downloadable Android bundle. Desktop and Android extension runs are not yet exercised against the live site. The mobile-friendly static PWA imports and reviews reports; live Android lookup uses the extension in Vivaldi, not the PWA alone. Image metrics are synthetic-tested, not calibrated against manually matched live pages; multi-release quality recommendations are intentionally disabled until that validation passes.
 
 ## Hosting targets and constraints (provider docs checked 2026-12-13)
 

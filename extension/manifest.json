@@ -5,7 +5,7 @@
   "description": "Compare image evidence for Comix chapter releases in your browser.",
   "permissions": ["tabs", "scripting"],
   "host_permissions": ["https://comix.li/*"],
-  "optional_host_permissions": ["https://*.site/*"],
+  "optional_host_permissions": ["https://*/*"],
   "background": {"service_worker": "background.js"},
   "content_scripts": [
     {"matches":["https://comix.li/title/*"],"js":["chapter.js"],"run_at":"document_idle"},

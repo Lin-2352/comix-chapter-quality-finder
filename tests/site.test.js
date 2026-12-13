@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {inflateRawSync} from 'node:zlib';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -10,7 +11,8 @@ test('static mobile site states its local-only report handling and Android limit
   const app = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(html, /Choose a JSON report/);
   assert.match(html, /not uploaded/);
-  assert.match(html, /Standalone Android extraction is not verified/);
+  assert.match(html, /Vivaldi’s Android extension workflow is not device-tested yet/);
+  assert.match(html, /comix-quality-finder-extension\.zip/);
   assert.match(app, /qualityModelCalibrated: false/);
 });
 
@@ -34,6 +36,50 @@ test('Android installable site caches only static report-viewer assets', async (
   assert.equal((await sharp(fileURLToPath(new URL('../public/icon-512.png', import.meta.url))).metadata()).width, 512);
   assert.match(serviceWorker, /url\.origin !== self\.location\.origin/);
   assert.doesNotMatch(serviceWorker, /comix\.li|https:\/\//);
+});
+
+test('Android extension bundle contains the current extension source', async () => {
+  const zip = await readFile(new URL('../public/comix-quality-finder-extension.zip', import.meta.url));
+  const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.notEqual(eocd, -1);
+  const count = zip.readUInt16LE(eocd + 10);
+  let offset = zip.readUInt32LE(eocd + 16);
+  const names = [];
+  for (let index = 0; index < count; index++) {
+    assert.equal(zip.readUInt32LE(offset), 0x02014b50);
+    const method = zip.readUInt16LE(offset + 10);
+    const compressedSize = zip.readUInt32LE(offset + 20);
+    const uncompressedSize = zip.readUInt32LE(offset + 24);
+    const nameLength = zip.readUInt16LE(offset + 28);
+    const extraLength = zip.readUInt16LE(offset + 30);
+    const commentLength = zip.readUInt16LE(offset + 32);
+    const localOffset = zip.readUInt32LE(offset + 42);
+    const name = zip.toString('utf8', offset + 46, offset + 46 + nameLength);
+    names.push(name);
+    const localNameLength = zip.readUInt16LE(localOffset + 26);
+    const localExtraLength = zip.readUInt16LE(localOffset + 28);
+    const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = zip.subarray(dataOffset, dataOffset + compressedSize);
+    const bytes = method === 0 ? compressed : inflateRawSync(compressed);
+    assert.equal(bytes.length, uncompressedSize);
+    assert.deepEqual(bytes, await readFile(new URL('../extension/' + name, import.meta.url)));
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  const sourceFiles = (await import('node:fs/promises')).readdir(new URL('../extension/', import.meta.url));
+  assert.deepEqual(names.sort(), (await sourceFiles).sort());
+});
+
+test('extension requests image access only after discovery and uses exact HTTPS host origins', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+  const background = await readFile(new URL('../extension/background.js', import.meta.url), 'utf8');
+  const results = await readFile(new URL('../extension/results.js', import.meta.url), 'utf8');
+  assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
+  assert.match(results, /grantButton\.addEventListener\('click'/);
+  assert.match(results, /chrome\.permissions\.request\(\{origins\}\)/);
+  assert.match(background, /credentials: 'omit'/);
+  assert.match(background, /isPublicHostname/);
+  assert.match(background, /url\.port/);
+  assert.doesNotMatch(results, /\*\.site/);
 });
 
 test('Comix URL validator rejects deceptive hosts, credentials and invalid paths', () => {

@@ -5,8 +5,10 @@ const byId = id => document.getElementById(id);
 const status = byId('status');
 const result = byId('result');
 const runButton = byId('run');
+const grantButton = byId('grant-hosts');
 const params = new URLSearchParams(location.search);
 const context = {titleUrl: params.get('title'), chapter: params.get('chapter'), sourceTabId: Number(params.get('source'))};
+let pendingComparison = null;
 byId('context').textContent = `Chapter ${context.chapter || '?'} · ${context.titleUrl || 'Comix title unavailable'}. Provider image host permission is optional and is used only to read public image bytes, without cookies.`;
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -118,7 +120,7 @@ async function discover() {
   }
 }
 
-async function sampleRelease(release) {
+async function inspectRelease(release) {
   const tab = await chrome.runtime.sendMessage({type: 'open-reader', url: release.url});
   if (!tab?.tabId) throw new Error(tab?.error || 'Could not open release reader.');
   try {
@@ -126,9 +128,17 @@ async function sampleRelease(release) {
     await pause(1000);
     const response = await chrome.tabs.sendMessage(tab.tabId, {type: 'inspect-reader'});
     if (response?.error) throw new Error(response.error);
+    return response;
+  } finally {
+    await chrome.runtime.sendMessage({type: 'close-tab', tabId: tab.tabId});
+  }
+}
+
+async function measureRelease(release, targets) {
+  try {
     const samples = [];
     const failures = [];
-    for (const page of response.pages || []) {
+    for (const page of targets.pages || []) {
       if (page.error || !page.url) { failures.push({page: page.page, reason: page.error || 'Image URL unavailable.'}); continue; }
       try {
         const fetched = await chrome.runtime.sendMessage({type: 'fetch-image', url: page.url});
@@ -138,11 +148,57 @@ async function sampleRelease(release) {
         failures.push({page: page.page, reason: error.message});
       }
     }
-    return {pageCount: response.pageCount, samples, failures};
-  } finally {
-    await chrome.runtime.sendMessage({type: 'close-tab', tabId: tab.tabId});
+    return {pageCount: targets.pageCount, samples, failures};
+  } catch (error) {
+    return {pageCount: targets.pageCount || 0, samples: [], failures: [], error: error.message};
   }
 }
+
+async function finishComparison() {
+  if (!pendingComparison) return;
+  grantButton.disabled = true;
+  runButton.disabled = true;
+  try {
+    const {listing, targets} = pendingComparison;
+    const measurements = {};
+    for (const release of listing.releases) {
+      status.textContent = `Measuring ${release.name} (${Object.keys(measurements).length + 1}/${listing.releases.length})…`;
+      measurements[release.id] = await measureRelease(release, targets[release.id] || {pageCount: 0, pages: []});
+    }
+    const comparisons = [];
+    for (let i = 0; i < listing.releases.length; i++) {
+      for (let j = i + 1; j < listing.releases.length; j++) {
+        comparisons.push({left: listing.releases[i].id, right: listing.releases[j].id,
+          ...compareQuality(measurements[listing.releases[i].id], measurements[listing.releases[j].id])});
+      }
+    }
+    const decision = decide({complete: listing.complete, qualityModelCalibrated: false, releases: listing.releases}, measurements);
+    status.textContent = `Chapter ${context.chapter} · ${listing.releases.length} providers · ${listing.complete ? 'provider list complete' : 'provider list completeness unverified'}`;
+    render(listing.releases, measurements, listing.complete, comparisons, decision);
+    pendingComparison = null;
+    grantButton.hidden = true;
+    runButton.hidden = false;
+    runButton.disabled = false;
+    runButton.textContent = 'Start a new comparison';
+  } finally {
+    grantButton.disabled = false;
+    runButton.disabled = false;
+  }
+}
+
+grantButton.addEventListener('click', async () => {
+  if (!pendingComparison) return;
+  const origins = [...new Set(Object.values(pendingComparison.targets).flatMap(item => item.pages || [])
+    .filter(page => page.url).map(page => { try { const url = new URL(page.url); return url.protocol === 'https:' ? url.origin + '/*' : ''; } catch { return ''; } })
+    .filter(Boolean))];
+  let granted = origins.length === 0;
+  if (origins.length) {
+    try { granted = await chrome.permissions.request({origins}); }
+    catch (error) { status.textContent = 'Could not request image-host access: ' + error.message; }
+  }
+  if (!granted) status.textContent = 'Some image hosts were not allowed; inaccessible pages will be recorded as failures.';
+  await finishComparison();
+});
 
 function makeReport(releases, measurements, complete, comparisons, decision) {
   return {schema: 'comix-quality-report/v1', createdAt: new Date().toISOString(), titleUrl: context.titleUrl,
@@ -205,33 +261,28 @@ runButton.addEventListener('click', async () => {
   runButton.disabled = true;
   result.replaceChildren();
   try {
-    status.textContent = 'Requesting optional provider image access…';
-    let granted = false;
-    try { granted = await chrome.permissions.request({origins: ['https://*.site/*']}); } catch {}
-    if (!granted) status.textContent = 'Provider image access was declined. Listing providers; image measurements may be unavailable.';
     status.textContent = 'Filtering the exact chapter and collecting provider pages…';
     const listing = await discover();
     if (!listing.releases.length) throw new Error('No matching provider rows were found. Confirm the chapter list is visible on the title page.');
-    const measurements = {};
+    const targets = {};
     for (const release of listing.releases) {
-      status.textContent = `Sampling ${release.name} (${Object.keys(measurements).length + 1}/${listing.releases.length})…`;
-      try { measurements[release.id] = await sampleRelease(release); }
-      catch (error) { measurements[release.id] = {pageCount: 0, samples: [], failures: [], error: error.message}; }
+      status.textContent = `Finding image hosts for ${release.name} (${Object.keys(targets).length + 1}/${listing.releases.length})…`;
+      try { targets[release.id] = await inspectRelease(release); }
+      catch (error) { targets[release.id] = {pageCount: 0, pages: [], error: error.message}; }
     }
-    const comparisons = [];
-    for (let i = 0; i < listing.releases.length; i++) {
-      for (let j = i + 1; j < listing.releases.length; j++) {
-        comparisons.push({left: listing.releases[i].id, right: listing.releases[j].id,
-          ...compareQuality(measurements[listing.releases[i].id], measurements[listing.releases[j].id])});
-      }
-    }
-    const decision = decide({complete: listing.complete, qualityModelCalibrated: false, releases: listing.releases}, measurements);
-    status.textContent = `Chapter ${context.chapter} · ${listing.releases.length} providers · ${listing.complete ? 'provider list complete' : 'provider list completeness unverified'}`;
-    render(listing.releases, measurements, listing.complete, comparisons, decision);
+    pendingComparison = {listing, targets};
+    const hosts = [...new Set(Object.values(targets).flatMap(item => item.pages || []).filter(page => page.url)
+      .map(page => { try { const url = new URL(page.url); return url.protocol === 'https:' ? url.host : 'Unsupported URL: ' + url.protocol; } catch { return 'Invalid image URL'; } }))];
+    status.textContent = `Found ${listing.releases.length} providers and ${hosts.length} HTTPS image hosts. Review the host list and allow access to compare.`;
+    add(result, 'h2', `Chapter ${context.chapter}: image hosts`);
+    add(result, 'p', hosts.join(' · ') || 'No usable HTTPS image hosts were found.');
+    if (Object.values(targets).some(item => item.error)) add(result, 'p', 'Some provider readers could not be inspected. Their failures will remain visible in the evidence report.');
+    runButton.hidden = true;
+    grantButton.hidden = false;
   } catch (error) {
     status.textContent = error.message;
     status.classList.add('status-error');
   } finally {
-    runButton.disabled = false;
+    if (!pendingComparison) runButton.disabled = false;
   }
 });

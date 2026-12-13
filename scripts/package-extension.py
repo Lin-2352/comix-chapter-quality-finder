@@ -1,0 +1,17 @@
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+root = Path(__file__).resolve().parents[1]
+extension = root / "extension"
+output = root / "public" / "comix-quality-finder-extension.zip"
+files = sorted(path for path in extension.iterdir() if path.is_file())
+if not files:
+    raise SystemExit("No extension files found")
+output.parent.mkdir(parents=True, exist_ok=True)
+with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
+    for path in files:
+        info = ZipInfo(path.name, date_time=(2020, 1, 1, 0, 0, 0))
+        info.compress_type = ZIP_DEFLATED
+        info.external_attr = 0o100644 << 16
+        archive.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
+print(f"Wrote {output.relative_to(root)} with {len(files)} extension files ({output.stat().st_size} bytes)")

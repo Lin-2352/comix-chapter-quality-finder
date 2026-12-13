@@ -3,13 +3,13 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#141b22"><meta name="mobile-web-app-capable" content="yes"><title>Comix release comparison</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
 <body><main>
   <h1>Comix release comparison</h1>
-  <p>This site opens and reviews comparison reports. For a fresh comparison, use the Chromium extension on Comix; your Comix login and images stay in your browser.</p>
-  <p>On Android, use your browser’s <strong>Install app</strong> or <strong>Add to Home screen</strong> menu to keep the report viewer handy and available offline.</p>
+  <p>This site opens and reviews comparison reports. Fresh comparisons run in a browser extension on Comix; your Comix login and images stay in that browser and are not sent to this site.</p>
+  <p>On Android, install this report viewer as an app. For fresh lookup, use Vivaldi for Android with the matching Chromium extension; Chrome for Android does not run extensions.</p>
   <section>
     <h2>Open a comparison report</h2>
     <p>Choose a JSON report exported by the extension. It is read on this device and is not uploaded.</p>
     <label for="report">Comparison report (JSON)</label><input type="file" id="report" accept="application/json,.json">
     <p id="status" role="status"></p><div id="result"></div>
   </section>
-  <details><summary>How to get a fresh comparison</summary><ol><li>Install the unpacked extension in desktop Chromium.</li><li>Open the Comix title page, filter to the chapter and choose Compare releases.</li><li>Download the resulting JSON report and open it here, or send the file to your phone.</li></ol><p>Standalone Android extraction is not verified yet. Opening an imported report on Android does not count as a live Android comparison.</p></details>
+  <details><summary>How to compare a chapter</summary><ol><li>Desktop: install the extension in Chromium. Android: download and extract the extension bundle, then load its folder in Vivaldi’s Extensions page with Developer mode enabled. Vivaldi may require Desktop site mode for extension management; extension compatibility can vary.</li><li>Open the Comix title page, filter the chapter and choose Compare releases (or use Compare this chapter from a reader page).</li><li>Choose Find releases and image hosts. Review the HTTPS hostnames discovered in reader pages, then tap Allow listed image hosts and compare to grant access to those origins.</li><li>Export the JSON evidence report for this viewer. Comix credentials and image bytes stay in the browser.</li></ol><p>Vivaldi’s Android extension workflow is not device-tested yet. Chrome for Android is not supported. Report import works in other mobile browsers but does not perform a fresh lookup.</p><p><a href="/comix-quality-finder-extension.zip" download>Download the Chromium extension bundle</a></p></details>
 </main><script type="module" src="/app.js"></script><script>if ('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script></body></html>

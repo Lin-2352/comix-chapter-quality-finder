@@ -51,9 +51,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 
 async function fetchImage(rawUrl) {
   const url = new URL(rawUrl);
-  if (url.protocol !== 'https:' || url.port || url.username || url.password ||
-      !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.site$/i.test(url.hostname)) {
-    throw new Error('Image host is outside the supported provider domain pattern.');
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || !isPublicHostname(url.hostname)) {
+    throw new Error('Image URL must use HTTPS on a public hostname.');
   }
   const origin = url.origin + '/*';
   if (!await chrome.permissions.contains({origins: [origin]})) {
@@ -62,9 +61,11 @@ async function fetchImage(rawUrl) {
   const response = await fetch(url.href, {credentials: 'omit', redirect: 'follow'});
   if (!response.ok) throw new Error('Image request returned HTTP ' + response.status + '.');
   const finalUrl = new URL(response.url);
-  if (finalUrl.protocol !== 'https:' || finalUrl.port || finalUrl.username || finalUrl.password ||
-      !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.site$/i.test(finalUrl.hostname)) {
-    throw new Error('Image redirected outside the supported provider domain pattern.');
+  if (finalUrl.protocol !== 'https:' || finalUrl.port || finalUrl.username || finalUrl.password || !isPublicHostname(finalUrl.hostname)) {
+    throw new Error('Image redirected outside HTTPS public hosts.');
+  }
+  if (!await chrome.permissions.contains({origins: [finalUrl.origin + '/*']})) {
+    throw new Error('Image redirected to a host without permission. Include that host in the next comparison.');
   }
   const type = response.headers.get('content-type') || '';
   if (!type.startsWith('image/')) throw new Error('Provider did not return an image.');
@@ -78,4 +79,11 @@ async function fetchImage(rawUrl) {
     binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
   }
   return {dataUrl: 'data:' + type + ';base64,' + btoa(binary), sourceHash};
+}
+
+function isPublicHostname(hostname) {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return false;
+  if (/^\d+(?:\.\d+){3}$/.test(host) || host.includes(':')) return false;
+  return /^[a-z0-9.-]+$/.test(host) && !host.startsWith('.') && !host.endsWith('.') && !host.includes('..');
 }
