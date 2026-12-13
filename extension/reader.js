@@ -1,31 +1,19 @@
 (() => {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-  async function decodePage(node) {
-    let timer;
-    const deadline = Date.now() + 15000;
-    try {
-      return await Promise.race([
-        (async () => {
-          while (Date.now() < deadline) {
-            const image = node.querySelector('img');
-            if (image?.loading === 'lazy') image.loading = 'eager';
-            if (image?.currentSrc || image?.getAttribute('src')) {
-              await image.decode();
-              if (!image.naturalWidth || !image.naturalHeight) throw new Error('Decoded image has no dimensions.');
-              return {url: image.currentSrc || image.src, width: image.naturalWidth, height: image.naturalHeight};
-            }
-            await delay(150);
-          }
-          throw new Error('Reader image did not load.');
-        })(),
-        new Promise((resolve, reject) => {
-          timer = setTimeout(() => reject(new Error('Reader image load or decode timed out.')), 15000);
-        }),
-      ]);
-    } finally {
-      clearTimeout(timer);
+  async function findImageUrl(node) {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const image = node.querySelector('img');
+      if (image) {
+        if (image.loading === 'lazy') image.loading = 'eager';
+        for (const source of [image.currentSrc, image.src]) {
+          if (source && source.startsWith('https://')) return source;
+        }
+      }
+      await delay(150);
     }
+    throw new Error('Reader page did not expose an HTTPS image URL.');
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -48,7 +36,7 @@
         const node = pageNodes[index];
         node.scrollIntoView({block: 'center', behavior: 'instant'});
         try {
-          pages.push({page: index + 1, region, ...await decodePage(node)});
+          pages.push({page: index + 1, region, url: await findImageUrl(node)});
         } catch (error) {
           pages.push({page: index + 1, region, error: error.message});
         }
