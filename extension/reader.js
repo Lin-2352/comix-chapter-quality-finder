@@ -1,6 +1,32 @@
 (() => {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+  async function decodePage(node) {
+    let timer;
+    const deadline = Date.now() + 15000;
+    try {
+      return await Promise.race([
+        (async () => {
+          while (Date.now() < deadline) {
+            const image = node.querySelector('img');
+            if (image?.currentSrc || image?.getAttribute('src')) {
+              await image.decode();
+              if (!image.naturalWidth || !image.naturalHeight) throw new Error('Decoded image has no dimensions.');
+              return {url: image.currentSrc || image.src, width: image.naturalWidth, height: image.naturalHeight};
+            }
+            await delay(150);
+          }
+          throw new Error('Reader image did not load.');
+        })(),
+        new Promise((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error('Reader image load or decode timed out.')), 15000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message.type !== 'inspect-reader') return;
     (async () => {
@@ -20,13 +46,8 @@
         used.add(index);
         const node = pageNodes[index];
         node.scrollIntoView({block: 'center', behavior: 'instant'});
-        await delay(250);
-        const image = node.querySelector('img');
-        if (!image) { pages.push({page: index + 1, region, error: 'Reader page has no image element.'}); continue; }
         try {
-          await Promise.race([image.decode(), delay(15000).then(() => { throw new Error('Image decode timed out.'); })]);
-          pages.push({page: index + 1, region, url: image.currentSrc || image.src,
-            width: image.naturalWidth, height: image.naturalHeight});
+          pages.push({page: index + 1, region, ...await decodePage(node)});
         } catch (error) {
           pages.push({page: index + 1, region, error: error.message});
         }
